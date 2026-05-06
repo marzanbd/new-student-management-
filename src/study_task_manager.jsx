@@ -1,5 +1,17 @@
 import { useState, useEffect } from "react";
-import { Trash2, Plus, CheckCircle2, Clock, AlertCircle, MoreVertical } from "lucide-react";
+import { Trash2, Plus, CheckCircle2, Clock, AlertCircle } from "lucide-react";
+import { db } from "./firebase";
+import { 
+  collection, 
+  query, 
+  onSnapshot, 
+  addDoc, 
+  updateDoc, 
+  deleteDoc, 
+  doc, 
+  orderBy,
+  serverTimestamp 
+} from "firebase/firestore";
 
 export const SUBJECTS = {
   "Math 2": { color: "text-rose-400", bg: "bg-rose-500/10", border: "border-rose-500/20", icon: "∫" },
@@ -19,50 +31,82 @@ const statusThemes = {
   "Completed": "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
 };
 
-export function TaskView() {
-  const [tasks, setTasks] = useState(() => {
-    const saved = localStorage.getItem("studyTasks");
-    return saved ? JSON.parse(saved) : [];
-  });
-
+export function TaskView({ user }) {
+  const [tasks, setTasks] = useState([]);
   const [newTask, setNewTask] = useState("");
   const [selectedSubject, setSelectedSubject] = useState("Math 2");
   const [selectedPriority, setSelectedPriority] = useState("Medium");
   const [filter, setFilter] = useState("all");
 
   useEffect(() => {
-    localStorage.setItem("studyTasks", JSON.stringify(tasks));
-  }, [tasks]);
+    if (!user) return;
 
-  const addTask = () => {
-    if (!newTask.trim()) return;
-    const task = {
-      id: Date.now(),
-      title: newTask,
-      subject: selectedSubject,
-      priority: selectedPriority,
-      status: "Pending",
-      timeSpent: 0,
-    };
-    setTasks([task, ...tasks]);
-    setNewTask("");
+    const q = query(
+      collection(db, "users", user.uid, "tasks"),
+      orderBy("createdAt", "desc")
+    );
+
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      const taskList = snapshot.docs.map(doc => ({
+        id: doc.id,
+        ...doc.data()
+      }));
+      setTasks(taskList);
+    });
+
+    return () => unsubscribe();
+  }, [user]);
+
+  const addTask = async () => {
+    if (!newTask.trim() || !user) return;
+    
+    try {
+      await addDoc(collection(db, "users", user.uid, "tasks"), {
+        title: newTask,
+        subject: selectedSubject,
+        priority: selectedPriority,
+        status: "Pending",
+        timeSpent: 0,
+        createdAt: serverTimestamp()
+      });
+      setNewTask("");
+    } catch (error) {
+      console.error("Error adding task:", error);
+    }
   };
 
-  const toggleStatus = (id) => {
-    setTasks(tasks.map(t => {
-      if (t.id === id) {
-        const nextStatus = t.status === "Pending" ? "In Progress" : t.status === "In Progress" ? "Completed" : "Pending";
-        return { ...t, status: nextStatus };
-      }
-      return t;
-    }));
+  const toggleStatus = async (id, currentStatus) => {
+    if (!user) return;
+    const nextStatus = currentStatus === "Pending" ? "In Progress" : currentStatus === "In Progress" ? "Completed" : "Pending";
+    
+    try {
+      await updateDoc(doc(db, "users", user.uid, "tasks", id), {
+        status: nextStatus
+      });
+    } catch (error) {
+      console.error("Error updating status:", error);
+    }
   };
 
-  const addTime = (id) => {
-    setTasks(tasks.map(t => t.id === id ? { ...t, timeSpent: (t.timeSpent || 0) + 15 } : t));
+  const addTime = async (id, currentTime) => {
+    if (!user) return;
+    try {
+      await updateDoc(doc(db, "users", user.uid, "tasks", id), {
+        timeSpent: (currentTime || 0) + 15
+      });
+    } catch (error) {
+      console.error("Error adding time:", error);
+    }
   };
 
-  const deleteTask = (id) => setTasks(tasks.filter(t => t.id !== id));
+  const deleteTask = async (id) => {
+    if (!user) return;
+    try {
+      await deleteDoc(doc(db, "users", user.uid, "tasks", id));
+    } catch (error) {
+      console.error("Error deleting task:", error);
+    }
+  };
 
   const filteredTasks = tasks.filter(task => filter === "all" || task.status === filter);
 
@@ -171,13 +215,13 @@ export function TaskView() {
                 </div>
                 <div className="flex gap-2">
                   <button 
-                    onClick={() => addTime(task.id)}
+                    onClick={() => addTime(task.id, task.timeSpent)}
                     className="p-2 rounded-xl bg-zinc-800/50 text-zinc-400 hover:text-white transition-all border border-white/5"
                   >
                     <Plus size={16} strokeWidth={3} />
                   </button>
                   <button 
-                    onClick={() => toggleStatus(task.id)}
+                    onClick={() => toggleStatus(task.id, task.status)}
                     className={`p-2 rounded-xl transition-all border ${task.status === "Completed" ? "bg-emerald-500/20 text-emerald-400 border-emerald-500/30" : "bg-indigo-500/10 text-indigo-400 border-indigo-500/20 hover:bg-indigo-500/20"}`}
                   >
                     <CheckCircle2 size={16} strokeWidth={3} />

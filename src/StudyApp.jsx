@@ -10,20 +10,97 @@ import {
   TrendingUp,
   Award,
   Bell,
-  ChevronRight
+  ChevronRight,
+  LogOut,
+  LogIn
 } from "lucide-react";
+import { auth, db } from "./firebase";
+import { onAuthStateChanged, signInWithPopup, GoogleAuthProvider, signOut } from "firebase/auth";
+import { collection, query, onSnapshot, orderBy } from "firebase/firestore";
 
 export default function StudyApp() {
   const [activeTab, setActiveTab] = useState("dashboard");
   const [tasks, setTasks] = useState([]);
   const [currentTime, setCurrentTime] = useState(new Date());
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const saved = localStorage.getItem("studyTasks");
-    if (saved) setTasks(JSON.parse(saved));
+    let unsubscribeTasks = () => {};
+    
+    const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
+      setUser(user);
+      setLoading(false);
+      
+      if (user) {
+        // Listen for tasks to update stats
+        const q = query(
+          collection(db, "users", user.uid, "tasks"),
+          orderBy("createdAt", "desc")
+        );
+        
+        unsubscribeTasks = onSnapshot(q, (snapshot) => {
+          const taskList = snapshot.docs.map(doc => ({
+            id: doc.id,
+            ...doc.data()
+          }));
+          setTasks(taskList);
+        });
+      } else {
+        setTasks([]);
+      }
+    });
+
     const timer = setInterval(() => setCurrentTime(new Date()), 1000);
-    return () => clearInterval(timer);
-  }, [activeTab]);
+    return () => {
+      unsubscribeAuth();
+      unsubscribeTasks();
+      clearInterval(timer);
+    };
+  }, []);
+
+  const handleLogin = async () => {
+    const provider = new GoogleAuthProvider();
+    try {
+      await signInWithPopup(auth, provider);
+    } catch (error) {
+      console.error("Login failed:", error);
+    }
+  };
+
+  const handleLogout = () => signOut(auth);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-zinc-950 flex items-center justify-center">
+        <div className="w-12 h-12 border-4 border-indigo-500/20 border-t-indigo-500 rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="min-h-screen bg-zinc-950 flex items-center justify-center p-6 relative overflow-hidden">
+        <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-indigo-500/10 blur-[120px] rounded-full" />
+        <div className="absolute bottom-0 left-0 w-[400px] h-[400px] bg-purple-500/10 blur-[120px] rounded-full" />
+        
+        <div className="max-w-md w-full bg-zinc-900/50 border border-white/5 backdrop-blur-xl p-12 rounded-[40px] text-center shadow-2xl relative z-10">
+          <div className="w-20 h-20 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-3xl flex items-center justify-center mx-auto mb-8 shadow-2xl shadow-indigo-500/20">
+            <Award size={40} className="text-white" />
+          </div>
+          <h2 className="text-4xl font-black text-white mb-4 tracking-tight">StudyFlow</h2>
+          <p className="text-zinc-400 mb-10 font-medium leading-relaxed">Elevate your study routine with real-time focus tracking and AI-powered planning.</p>
+          <button 
+            onClick={handleLogin}
+            className="w-full py-4 px-6 bg-white text-zinc-950 font-black rounded-2xl hover:bg-zinc-200 transition-all flex items-center justify-center gap-3 shadow-xl active:scale-[0.98]"
+          >
+            <LogIn size={20} />
+            Sign in with Google
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   const stats = {
     total: tasks.length,
@@ -108,8 +185,19 @@ export default function StudyApp() {
               <button className="w-12 h-12 rounded-2xl bg-zinc-900 border border-white/5 flex items-center justify-center text-zinc-400 hover:text-white hover:bg-zinc-800 transition-all">
                 <Bell size={20} />
               </button>
+              <button 
+                onClick={handleLogout}
+                className="w-12 h-12 rounded-2xl bg-zinc-900 border border-white/5 flex items-center justify-center text-zinc-400 hover:text-rose-400 hover:bg-rose-500/10 transition-all"
+                title="Logout"
+              >
+                <LogOut size={20} />
+              </button>
               <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-zinc-800 to-zinc-900 border border-white/5 flex items-center justify-center overflow-hidden">
-                <User size={22} className="text-zinc-500" />
+                {user.photoURL ? (
+                  <img src={user.photoURL} alt={user.displayName} className="w-full h-full object-cover" />
+                ) : (
+                  <User size={22} className="text-zinc-500" />
+                )}
               </div>
             </div>
           </header>
@@ -168,8 +256,8 @@ export default function StudyApp() {
               </div>
             )}
 
-            {activeTab === "routine" && <RoutineView />}
-            {activeTab === "tasks" && <TaskView />}
+            {activeTab === "routine" && <RoutineView user={user} />}
+            {activeTab === "tasks" && <TaskView user={user} />}
           </div>
         </div>
       </main>
