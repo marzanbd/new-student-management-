@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { auth, db } from "./firebase";
 import { onAuthStateChanged, signInWithPopup, GoogleAuthProvider, signOut } from "firebase/auth";
-import { collection, query, onSnapshot, orderBy } from "firebase/firestore";
+import { collection, query, onSnapshot, orderBy, doc, setDoc, getDoc } from "firebase/firestore";
 
 export default function StudyApp() {
   const [activeTab, setActiveTab] = useState("dashboard");
@@ -24,11 +24,14 @@ export default function StudyApp() {
   const [currentTime, setCurrentTime] = useState(new Date());
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [dailyGoal, setDailyGoal] = useState(5);
+  const [editingGoal, setEditingGoal] = useState(false);
+  const [goalInput, setGoalInput] = useState(5);
 
   useEffect(() => {
     let unsubscribeTasks = () => {};
     
-    const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
+    const unsubscribeAuth = onAuthStateChanged(auth, async (user) => {
       setUser(user);
       setLoading(false);
       
@@ -46,6 +49,13 @@ export default function StudyApp() {
           }));
           setTasks(taskList);
         });
+
+        // Load daily goal
+        const goalDoc = await getDoc(doc(db, "users", user.uid, "goals", "daily"));
+        if (goalDoc.exists()) {
+          setDailyGoal(goalDoc.data().target || 5);
+          setGoalInput(goalDoc.data().target || 5);
+        }
       } else {
         setTasks([]);
       }
@@ -101,6 +111,34 @@ export default function StudyApp() {
       </div>
     );
   }
+
+  const saveGoal = async () => {
+    if (!user) return;
+    const val = Math.max(1, parseInt(goalInput) || 5);
+    setDailyGoal(val);
+    setEditingGoal(false);
+    await setDoc(doc(db, "users", user.uid, "goals", "daily"), { target: val });
+  };
+
+  // Today's completed tasks
+  const today = new Date().toDateString();
+  const todayCompleted = tasks.filter(t =>
+    t.status === "Completed" &&
+    t.createdAt?.toDate &&
+    t.createdAt.toDate().toDateString() === today
+  ).length;
+
+  const goalProgress = Math.min((todayCompleted / dailyGoal) * 100, 100);
+
+  // Subject distribution for chart
+  const subjectData = Object.entries(
+    tasks.reduce((acc, t) => {
+      if (!acc[t.subject]) acc[t.subject] = { total: 0, done: 0 };
+      acc[t.subject].total++;
+      if (t.status === "Completed") acc[t.subject].done++;
+      return acc;
+    }, {})
+  ).slice(0, 6);
 
   const stats = {
     total: tasks.length,
@@ -230,27 +268,112 @@ export default function StudyApp() {
                 </div>
 
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                  {/* Progress Chart */}
                   <div className="lg:col-span-2 p-8 rounded-3xl bg-zinc-900/40 border border-white/5 backdrop-blur-sm">
                     <div className="flex justify-between items-center mb-8">
-                      <h4 className="text-xl font-bold text-white">Focus Overview</h4>
-                      <button onClick={() => setActiveTab("routine")} className="text-xs font-bold text-indigo-400 hover:text-indigo-300 transition-colors">See full routine</button>
+                      <h4 className="text-xl font-bold text-white">Subject Progress</h4>
+                      <button onClick={() => setActiveTab("routine")} className="text-xs font-bold text-indigo-400 hover:text-indigo-300 transition-colors">See routine →</button>
                     </div>
-                    <div className="h-64 flex items-center justify-center border-2 border-dashed border-white/5 rounded-2xl">
-                      <p className="text-zinc-500 text-sm font-medium">Visualization Coming Soon</p>
-                    </div>
+                    {subjectData.length === 0 ? (
+                      <div className="h-48 flex items-center justify-center border-2 border-dashed border-white/5 rounded-2xl">
+                        <p className="text-zinc-500 text-sm font-medium">Add tasks to see subject progress</p>
+                      </div>
+                    ) : (
+                      <div className="space-y-4">
+                        {subjectData.map(([subject, data]) => {
+                          const pct = data.total > 0 ? Math.round((data.done / data.total) * 100) : 0;
+                          const colors = [
+                            "from-rose-500 to-rose-600", "from-orange-500 to-orange-600",
+                            "from-amber-500 to-amber-600", "from-emerald-500 to-emerald-600",
+                            "from-blue-500 to-blue-600", "from-indigo-500 to-indigo-600",
+                          ];
+                          const colorIdx = Object.keys({"Math 2":1,"Math 3":2,"Chemistry":3,"Python Prog.":4,"Python Dev.":5,"Digital Elec.":6,"Physics 2":7,"Social Science":8,"IT Support":9}).indexOf(subject) % colors.length;
+                          return (
+                            <div key={subject}>
+                              <div className="flex justify-between text-xs mb-2">
+                                <span className="font-bold text-zinc-300">{subject}</span>
+                                <span className="font-bold text-zinc-500">{data.done}/{data.total} · {pct}%</span>
+                              </div>
+                              <div className="h-2.5 w-full bg-zinc-800 rounded-full overflow-hidden">
+                                <div
+                                  className={`h-full bg-gradient-to-r ${colors[colorIdx >= 0 ? colorIdx : 0]} rounded-full transition-all duration-700`}
+                                  style={{ width: `${pct}%` }}
+                                />
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
 
-                  <div className="p-8 rounded-3xl bg-gradient-to-br from-indigo-500/10 to-purple-500/10 border border-indigo-500/20 backdrop-blur-sm flex flex-col justify-between">
-                    <div>
-                      <h4 className="text-xl font-bold text-white mb-2">Quick Task</h4>
-                      <p className="text-zinc-400 text-sm mb-8 leading-relaxed">Have a sudden idea? Add it to your list in a second.</p>
+                  {/* Daily Goal + Quick Task */}
+                  <div className="space-y-4 flex flex-col">
+                    {/* Daily Goal */}
+                    <div className="p-7 rounded-3xl bg-zinc-900/40 border border-white/5 backdrop-blur-sm flex-1">
+                      <div className="flex justify-between items-center mb-5">
+                        <h4 className="text-base font-bold text-white">Daily Goal</h4>
+                        <button
+                          onClick={() => { setEditingGoal(e => !e); setGoalInput(dailyGoal); }}
+                          className="text-xs font-bold text-indigo-400 hover:text-indigo-300 transition-colors"
+                        >
+                          {editingGoal ? "Cancel" : "Edit"}
+                        </button>
+                      </div>
+
+                      {/* Ring */}
+                      <div className="flex justify-center mb-5">
+                        <svg width="90" height="90" viewBox="0 0 90 90">
+                          <circle cx="45" cy="45" r="36" fill="none" stroke="#27272a" strokeWidth="7" />
+                          <circle
+                            cx="45" cy="45" r="36" fill="none"
+                            stroke={goalProgress >= 100 ? "#34d399" : "#6366f1"}
+                            strokeWidth="7" strokeLinecap="round"
+                            strokeDasharray={2 * Math.PI * 36}
+                            strokeDashoffset={2 * Math.PI * 36 * (1 - goalProgress / 100)}
+                            transform="rotate(-90 45 45)"
+                            style={{ transition: "stroke-dashoffset 0.8s ease" }}
+                          />
+                          <text x="45" y="49" textAnchor="middle" fill="white" fontSize="16" fontWeight="800">
+                            {todayCompleted}/{dailyGoal}
+                          </text>
+                        </svg>
+                      </div>
+
+                      {editingGoal ? (
+                        <div className="flex gap-2">
+                          <input
+                            type="number"
+                            min="1" max="20"
+                            value={goalInput}
+                            onChange={e => setGoalInput(e.target.value)}
+                            className="flex-1 px-3 py-2 rounded-xl bg-zinc-800 border border-zinc-700 text-white text-sm font-bold focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                          />
+                          <button
+                            onClick={saveGoal}
+                            className="px-4 py-2 rounded-xl bg-indigo-500 text-white font-bold text-sm hover:bg-indigo-600 transition-all"
+                          >
+                            Save
+                          </button>
+                        </div>
+                      ) : (
+                        <p className="text-center text-xs text-zinc-500 font-medium">
+                          {goalProgress >= 100 ? "🎉 Goal achieved today!" : `${dailyGoal - todayCompleted} tasks remaining`}
+                        </p>
+                      )}
                     </div>
-                    <button 
-                      onClick={() => setActiveTab("tasks")}
-                      className="w-full py-4 rounded-2xl bg-white text-zinc-950 font-bold hover:bg-zinc-200 transition-all flex items-center justify-center gap-2 shadow-xl shadow-white/5"
-                    >
-                      <PlusIcon size={18} /> Open Manager
-                    </button>
+
+                    {/* Quick Task */}
+                    <div className="p-7 rounded-3xl bg-gradient-to-br from-indigo-500/10 to-purple-500/10 border border-indigo-500/20 backdrop-blur-sm">
+                      <h4 className="text-base font-bold text-white mb-2">Quick Add</h4>
+                      <p className="text-zinc-400 text-xs mb-4 leading-relaxed">Jump to Task Manager to add a task.</p>
+                      <button
+                        onClick={() => setActiveTab("tasks")}
+                        className="w-full py-3 rounded-2xl bg-white text-zinc-950 font-bold text-sm hover:bg-zinc-200 transition-all flex items-center justify-center gap-2 shadow-xl shadow-white/5"
+                      >
+                        <PlusIcon size={16} /> Open Manager
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
