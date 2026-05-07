@@ -1,5 +1,40 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Clock } from "lucide-react";
+
+// Map JS getDay() (Sun=0...Sat=6) → our days array index (শনি=0...শুক্র=6)
+const jsToRoutineDay = [1, 2, 3, 4, 5, 6, 0]; // Sun→রবি, Mon→সোম, ... Sat→শনি
+
+function getTodayKey() {
+  const days = ["শনি", "রবি", "সোম", "মঙ্গল", "বুধ", "বৃহঃ", "শুক্র"];
+  return days[jsToRoutineDay[new Date().getDay()]];
+}
+
+// Parse a time string like "৫:২০" or "৭:৩০" to minutes from midnight
+function parseTimeToMinutes(timeStr) {
+  const banglaToEn = { '০':'0','১':'1','২':'2','৩':'3','৪':'4','৫':'5','৬':'6','৭':'7','৮':'8','৯':'9' };
+  const en = timeStr.replace(/[০-৯]/g, c => banglaToEn[c] || c);
+  const match = en.match(/(\d+):(\d+)\s*(AM|PM)?/i);
+  if (!match) return -1;
+  let h = parseInt(match[1]);
+  let m = parseInt(match[2]);
+  const period = (match[3] || "").toUpperCase();
+  if (period === "PM" && h !== 12) h += 12;
+  if (period === "AM" && h === 12) h = 0;
+  return h * 60 + m;
+}
+
+function getCurrentSlotIndex(schedule) {
+  const now = new Date();
+  const nowMins = now.getHours() * 60 + now.getMinutes();
+  let activeIdx = -1;
+  for (let i = 0; i < schedule.length; i++) {
+    const startTime = schedule[i].time.split("–")[0].trim();
+    const startMins = parseTimeToMinutes(startTime);
+    if (startMins !== -1 && startMins <= nowMins) activeIdx = i;
+    else if (startMins > nowMins) break;
+  }
+  return activeIdx;
+}
 
 const days = ["শনি", "রবি", "সোম", "মঙ্গল", "বুধ", "বৃহঃ", "শুক্র"];
 const fullDays = ["শনিবার", "রবিবার", "সোমবার", "মঙ্গলবার", "বুধবার", "বৃহস্পতিবার", "শুক্রবার"];
@@ -205,8 +240,30 @@ const phases = [
 ];
 
 export function RoutineView() {
-  const [activeDay, setActiveDay] = useState("শনি");
+  const [activeDay, setActiveDay] = useState(getTodayKey);
   const [activeTab, setActiveTab] = useState("routine");
+  const [currentSlot, setCurrentSlot] = useState(-1);
+  const activeSlotRef = useRef(null);
+
+  // Update current slot every minute
+  useEffect(() => {
+    const update = () => {
+      const schedule = weeklySchedule[activeDay];
+      if (schedule) setCurrentSlot(getCurrentSlotIndex(schedule));
+    };
+    update();
+    const interval = setInterval(update, 60000);
+    return () => clearInterval(interval);
+  }, [activeDay]);
+
+  // Scroll to active slot
+  useEffect(() => {
+    if (activeSlotRef.current) {
+      activeSlotRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }, [currentSlot, activeTab]);
+
+  const todayKey = getTodayKey();
 
   return (
     <div className="w-full space-y-8 animate-in fade-in duration-500">
@@ -241,13 +298,16 @@ export function RoutineView() {
               <button 
                 key={d} 
                 onClick={() => setActiveDay(d)} 
-                className={`px-5 py-2.5 rounded-xl text-xs font-black tracking-tighter transition-all duration-200 border-2 ${
+                className={`relative px-5 py-2.5 rounded-xl text-xs font-black tracking-tighter transition-all duration-200 border-2 ${
                   activeDay === d 
                     ? "bg-indigo-500/10 border-indigo-500/50 text-indigo-400" 
                     : "bg-zinc-900/40 border-white/5 text-zinc-500 hover:border-zinc-700 hover:text-zinc-400"
                 }`}
               >
                 {d}
+                {d === todayKey && (
+                  <span className="absolute -top-1.5 -right-1.5 w-2.5 h-2.5 bg-emerald-400 rounded-full border-2 border-zinc-950" />
+                )}
               </button>
             ))}
           </div>
@@ -266,23 +326,43 @@ export function RoutineView() {
               <div className="space-y-10 relative">
                 {weeklySchedule[activeDay] ? weeklySchedule[activeDay].map((item, i) => {
                   const theme = subjectColors[item.type] || subjectColors["ঘুম"];
+                  const isActive = i === currentSlot && activeDay === todayKey;
                   return (
-                    <div key={i} className="flex gap-8 group">
+                    <div
+                      key={i}
+                      ref={isActive ? activeSlotRef : null}
+                      className={`flex gap-8 group transition-all duration-300 ${
+                        isActive ? "scale-[1.01]" : ""
+                      }`}
+                    >
                       {/* Timeline Node */}
                       <div className="relative">
-                        <div className={`w-6 h-6 rounded-full border-4 border-zinc-950 ${theme.dot} transition-transform duration-300 group-hover:scale-125 z-10 relative`} />
+                        <div className={`w-6 h-6 rounded-full border-4 border-zinc-950 ${theme.dot} transition-transform duration-300 group-hover:scale-125 z-10 relative ${
+                          isActive ? "scale-125 ring-2 ring-offset-2 ring-offset-zinc-950 ring-emerald-400" : ""
+                        }`} />
                       </div>
 
                       {/* Content Card */}
-                      <div className={`flex-1 p-5 rounded-2xl border transition-all duration-300 group-hover:translate-x-2 ${theme.bg} ${theme.border}`}>
+                      <div className={`flex-1 p-5 rounded-2xl border transition-all duration-300 group-hover:translate-x-2 ${
+                        isActive
+                          ? `${theme.bg} ${theme.border} ring-1 ring-emerald-500/40 shadow-lg shadow-emerald-500/5`
+                          : `${theme.bg} ${theme.border}`
+                      }`}>
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                           <div className="space-y-1">
                             <span className="text-[10px] font-black uppercase tracking-widest text-zinc-500 block">{item.time}</span>
                             <h4 className={`text-base font-bold ${theme.text}`}>{item.label}</h4>
                           </div>
-                          <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-tighter border ${theme.border} w-fit`}>
-                            {item.type}
-                          </span>
+                          <div className="flex items-center gap-2">
+                            {isActive && (
+                              <span className="px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 animate-pulse">
+                                ⚡ NOW
+                              </span>
+                            )}
+                            <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-tighter border ${theme.border} w-fit`}>
+                              {item.type}
+                            </span>
+                          </div>
                         </div>
                       </div>
                     </div>
