@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef } from "react";
-import { Clock } from "lucide-react";
+import { Clock, Edit2, Plus, Trash2, X, Save } from "lucide-react";
+import { db } from "./firebase";
+import { doc, setDoc, onSnapshot } from "firebase/firestore";
 
 // Map JS getDay() (Sun=0...Sat=6) → our days array index (শনি=0...শুক্র=6)
 const jsToRoutineDay = [1, 2, 3, 4, 5, 6, 0]; // Sun→রবি, Mon→সোম, ... Sat→শনি
@@ -239,31 +241,79 @@ const phases = [
   }
 ];
 
-export function RoutineView() {
+export function RoutineView({ user }) {
   const [activeDay, setActiveDay] = useState(getTodayKey);
   const [activeTab, setActiveTab] = useState("routine");
   const [currentSlot, setCurrentSlot] = useState(-1);
   const activeSlotRef = useRef(null);
 
+  // Editable Routine States
+  const [scheduleData, setScheduleData] = useState(null);
+  const [isEditing, setIsEditing] = useState(false);
+  const [modalData, setModalData] = useState(null); // { day, index, data: {time, label, type} }
+
+  // Fetch or Seed Routine Data from Firestore
+  useEffect(() => {
+    if (!user) return;
+    const docRef = doc(db, "users", user.uid, "routine", "schedule");
+    const unsubscribe = onSnapshot(docRef, (snap) => {
+      if (snap.exists()) {
+        setScheduleData(snap.data());
+      } else {
+        // Seed initial data from hardcoded weeklySchedule
+        setDoc(docRef, weeklySchedule);
+        setScheduleData(weeklySchedule);
+      }
+    });
+    return () => unsubscribe();
+  }, [user]);
+
   // Update current slot every minute
   useEffect(() => {
     const update = () => {
-      const schedule = weeklySchedule[activeDay];
+      const schedule = scheduleData ? scheduleData[activeDay] : weeklySchedule[activeDay];
       if (schedule) setCurrentSlot(getCurrentSlotIndex(schedule));
     };
     update();
     const interval = setInterval(update, 60000);
     return () => clearInterval(interval);
-  }, [activeDay]);
+  }, [activeDay, scheduleData]);
 
   // Scroll to active slot
   useEffect(() => {
-    if (activeSlotRef.current) {
+    if (activeSlotRef.current && !isEditing) {
       activeSlotRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
     }
-  }, [currentSlot, activeTab]);
+  }, [currentSlot, activeTab, isEditing]);
 
   const todayKey = getTodayKey();
+
+  const saveSlot = async (day, index, updatedSlot) => {
+    if (!user || !scheduleData) return;
+    const currentSchedule = scheduleData[day] || [];
+    let newSchedule = [...currentSchedule];
+    
+    if (index === -1) {
+      newSchedule.push(updatedSlot);
+    } else {
+      newSchedule[index] = updatedSlot;
+    }
+
+    const newDocData = { ...scheduleData, [day]: newSchedule };
+    setScheduleData(newDocData); // Optimistic UI update
+    await setDoc(doc(db, "users", user.uid, "routine", "schedule"), newDocData);
+    setModalData(null);
+  };
+
+  const deleteSlot = async (day, index) => {
+    if (!user || !scheduleData || !confirm("Are you sure you want to delete this slot?")) return;
+    const currentSchedule = scheduleData[day] || [];
+    const newSchedule = currentSchedule.filter((_, i) => i !== index);
+    
+    const newDocData = { ...scheduleData, [day]: newSchedule };
+    setScheduleData(newDocData); // Optimistic UI update
+    await setDoc(doc(db, "users", user.uid, "routine", "schedule"), newDocData);
+  };
 
   return (
     <div className="w-full space-y-8 animate-in fade-in duration-500">
@@ -314,9 +364,24 @@ export function RoutineView() {
 
           {/* Timeline View */}
           <div className="p-8 lg:p-12 rounded-3xl bg-zinc-900/40 border border-white/5 backdrop-blur-sm relative overflow-hidden">
-            <div className="flex items-center gap-3 mb-10">
-              <div className="w-1.5 h-6 bg-indigo-500 rounded-full" />
-              <h3 className="text-xl font-black text-white">{fullDays[days.indexOf(activeDay)]} Schedule</h3>
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-10">
+              <div className="flex items-center gap-3">
+                <div className="w-1.5 h-6 bg-indigo-500 rounded-full" />
+                <h3 className="text-xl font-black text-white">{fullDays[days.indexOf(activeDay)]} Schedule</h3>
+              </div>
+              
+              {/* Edit Toggle */}
+              <button
+                onClick={() => setIsEditing(!isEditing)}
+                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all ${
+                  isEditing 
+                    ? "bg-rose-500/10 text-rose-400 border border-rose-500/20 hover:bg-rose-500/20" 
+                    : "bg-zinc-800/50 text-zinc-400 border border-white/5 hover:bg-zinc-800 hover:text-white"
+                }`}
+              >
+                {isEditing ? <X size={16} /> : <Edit2 size={16} />}
+                {isEditing ? "Exit Edit Mode" : "Edit Routine"}
+              </button>
             </div>
 
             <div className="relative">
@@ -324,9 +389,10 @@ export function RoutineView() {
               <div className="absolute left-3 top-2 bottom-2 w-px bg-zinc-800" />
 
               <div className="space-y-10 relative">
-                {weeklySchedule[activeDay] ? weeklySchedule[activeDay].map((item, i) => {
+                {(scheduleData || weeklySchedule)[activeDay]?.map((item, i) => {
                   const theme = subjectColors[item.type] || subjectColors["ঘুম"];
-                  const isActive = i === currentSlot && activeDay === todayKey;
+                  const isActive = i === currentSlot && activeDay === todayKey && !isEditing;
+                  
                   return (
                     <div
                       key={i}
@@ -353,23 +419,63 @@ export function RoutineView() {
                             <span className="text-[10px] font-black uppercase tracking-widest text-zinc-500 block">{item.time}</span>
                             <h4 className={`text-base font-bold ${theme.text}`}>{item.label}</h4>
                           </div>
+                          
+                          {/* Status / Edit Actions */}
                           <div className="flex items-center gap-2">
-                            {isActive && (
-                              <span className="px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 animate-pulse">
-                                ⚡ NOW
-                              </span>
+                            {isEditing ? (
+                              <div className="flex items-center gap-2">
+                                <button 
+                                  onClick={() => setModalData({ day: activeDay, index: i, data: item })}
+                                  className="p-2 rounded-lg bg-zinc-950/50 text-zinc-400 hover:text-indigo-400 transition-colors"
+                                  title="Edit Slot"
+                                >
+                                  <Edit2 size={14} />
+                                </button>
+                                <button 
+                                  onClick={() => deleteSlot(activeDay, i)}
+                                  className="p-2 rounded-lg bg-zinc-950/50 text-zinc-400 hover:text-rose-400 transition-colors"
+                                  title="Delete Slot"
+                                >
+                                  <Trash2 size={14} />
+                                </button>
+                              </div>
+                            ) : (
+                              <>
+                                {isActive && (
+                                  <span className="px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 animate-pulse">
+                                    ⚡ NOW
+                                  </span>
+                                )}
+                                <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-tighter border ${theme.border} w-fit`}>
+                                  {item.type}
+                                </span>
+                              </>
                             )}
-                            <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-tighter border ${theme.border} w-fit`}>
-                              {item.type}
-                            </span>
                           </div>
                         </div>
                       </div>
                     </div>
                   );
-                }) : (
+                })}
+                
+                {(!scheduleData?.[activeDay] || scheduleData[activeDay].length === 0) && (
                   <div className="text-zinc-500 p-12 text-center font-bold">
-                    Schedule data for this day is coming soon...
+                    No tasks scheduled for this day yet.
+                  </div>
+                )}
+
+                {/* Add New Slot Button (Only in Edit Mode) */}
+                {isEditing && (
+                  <div className="flex gap-8 group pt-4">
+                    <div className="relative">
+                      <div className="w-6 h-6 rounded-full border-4 border-zinc-950 bg-zinc-800 z-10 relative" />
+                    </div>
+                    <button
+                      onClick={() => setModalData({ day: activeDay, index: -1, data: { time: "১:০০ PM", label: "New Task", type: "Math 2" } })}
+                      className="flex-1 p-5 rounded-2xl border border-dashed border-zinc-700 bg-zinc-900/30 text-zinc-400 hover:text-white hover:border-zinc-500 transition-all flex items-center justify-center gap-2 font-bold"
+                    >
+                      <Plus size={18} /> Add New Slot
+                    </button>
                   </div>
                 )}
               </div>
@@ -460,6 +566,63 @@ CRITICAL RULE: The user is a Web Developer. You MUST allocate a dedicated contin
           </div>
         </div>
       )}
+
+      {/* Edit / Add Modal */}
+      {modalData && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+          <div className="bg-zinc-900 border border-white/10 rounded-[32px] p-8 w-full max-w-md shadow-2xl relative">
+            <button onClick={() => setModalData(null)} className="absolute top-5 right-5 text-zinc-500 hover:text-white transition-colors">
+              <X size={20} />
+            </button>
+            <h3 className="text-xl font-bold text-white mb-6">
+              {modalData.index === -1 ? "Add New Slot" : "Edit Slot"} - {modalData.day}
+            </h3>
+
+            <div className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-zinc-500 mb-1">Time (e.g. ৫:০০ AM or ৫:০০-৬:০০ AM)</label>
+                <input 
+                  type="text" 
+                  value={modalData.data.time} 
+                  onChange={e => setModalData({...modalData, data: {...modalData.data, time: e.target.value}})}
+                  className="w-full px-4 py-3 rounded-xl bg-zinc-950 border border-white/5 text-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none transition-all"
+                />
+              </div>
+              
+              <div>
+                <label className="block text-xs font-bold text-zinc-500 mb-1">Title / Label</label>
+                <input 
+                  type="text" 
+                  value={modalData.data.label} 
+                  onChange={e => setModalData({...modalData, data: {...modalData.data, label: e.target.value}})}
+                  className="w-full px-4 py-3 rounded-xl bg-zinc-950 border border-white/5 text-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none transition-all"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-zinc-500 mb-1">Subject / Category</label>
+                <select 
+                  value={modalData.data.type} 
+                  onChange={e => setModalData({...modalData, data: {...modalData.data, type: e.target.value}})}
+                  className="w-full px-4 py-3 rounded-xl bg-zinc-950 border border-white/5 text-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none transition-all appearance-none cursor-pointer"
+                >
+                  {Object.keys(subjectColors).map(subject => (
+                    <option key={subject} value={subject}>{subject}</option>
+                  ))}
+                </select>
+              </div>
+
+              <button 
+                onClick={() => saveSlot(modalData.day, modalData.index, modalData.data)}
+                className="w-full mt-6 py-4 bg-indigo-500 hover:bg-indigo-600 text-white font-bold rounded-xl transition-all flex items-center justify-center gap-2"
+              >
+                <Save size={18} /> Save Slot
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }

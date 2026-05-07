@@ -15,7 +15,14 @@ import {
   LogIn
 } from "lucide-react";
 import { auth, db } from "./firebase";
-import { onAuthStateChanged, signInWithPopup, GoogleAuthProvider, signOut } from "firebase/auth";
+import { 
+  onAuthStateChanged, 
+  signInWithPopup, 
+  GoogleAuthProvider, 
+  signOut,
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword
+} from "firebase/auth";
 import { collection, query, onSnapshot, orderBy, doc, setDoc, getDoc } from "firebase/firestore";
 
 export default function StudyApp() {
@@ -24,9 +31,18 @@ export default function StudyApp() {
   const [currentTime, setCurrentTime] = useState(new Date());
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  
+  // Daily Goal States
   const [dailyGoal, setDailyGoal] = useState(5);
   const [editingGoal, setEditingGoal] = useState(false);
   const [goalInput, setGoalInput] = useState(5);
+
+  // Email Auth States
+  const [isSignUpMode, setIsSignUpMode] = useState(false);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [authError, setAuthError] = useState("");
+  const [authLoading, setAuthLoading] = useState(false);
 
   useEffect(() => {
     let unsubscribeTasks = () => {};
@@ -70,11 +86,44 @@ export default function StudyApp() {
   }, []);
 
   const handleLogin = async () => {
+    setAuthError("");
+    setAuthLoading(true);
     const provider = new GoogleAuthProvider();
     try {
       await signInWithPopup(auth, provider);
     } catch (error) {
       console.error("Login failed:", error);
+      setAuthError(error.message);
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleEmailAuth = async (e) => {
+    e.preventDefault();
+    if (!email || !password) {
+      setAuthError("Please fill in all fields.");
+      return;
+    }
+    setAuthError("");
+    setAuthLoading(true);
+
+    try {
+      if (isSignUpMode) {
+        await createUserWithEmailAndPassword(auth, email, password);
+      } else {
+        await signInWithEmailAndPassword(auth, email, password);
+      }
+    } catch (error) {
+      console.error("Auth error:", error);
+      // Clean up Firebase error messages for the user
+      let errMsg = error.message;
+      if (error.code === "auth/invalid-credential" || error.code === "auth/wrong-password") errMsg = "Invalid email or password.";
+      if (error.code === "auth/email-already-in-use") errMsg = "Email is already registered. Please log in.";
+      if (error.code === "auth/weak-password") errMsg = "Password should be at least 6 characters.";
+      setAuthError(errMsg);
+    } finally {
+      setAuthLoading(false);
     }
   };
 
@@ -94,18 +143,76 @@ export default function StudyApp() {
         <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-indigo-500/10 blur-[120px] rounded-full" />
         <div className="absolute bottom-0 left-0 w-[400px] h-[400px] bg-purple-500/10 blur-[120px] rounded-full" />
         
-        <div className="max-w-md w-full bg-zinc-900/50 border border-white/5 backdrop-blur-xl p-12 rounded-[40px] text-center shadow-2xl relative z-10">
-          <div className="w-20 h-20 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-3xl flex items-center justify-center mx-auto mb-8 shadow-2xl shadow-indigo-500/20">
-            <Award size={40} className="text-white" />
+        <div className="max-w-md w-full bg-zinc-900/50 border border-white/5 backdrop-blur-xl p-10 rounded-[40px] shadow-2xl relative z-10">
+          <div className="text-center mb-8">
+            <div className="w-16 h-16 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-xl shadow-indigo-500/20">
+              <Award size={32} className="text-white" />
+            </div>
+            <h2 className="text-3xl font-black text-white mb-2 tracking-tight">StudyFlow</h2>
+            <p className="text-zinc-400 text-sm font-medium">Elevate your study routine with real-time tracking.</p>
           </div>
-          <h2 className="text-4xl font-black text-white mb-4 tracking-tight">StudyFlow</h2>
-          <p className="text-zinc-400 mb-10 font-medium leading-relaxed">Elevate your study routine with real-time focus tracking and AI-powered planning.</p>
+
+          <form onSubmit={handleEmailAuth} className="space-y-4 mb-6">
+            {authError && (
+              <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 text-sm font-bold text-center">
+                {authError}
+              </div>
+            )}
+            
+            <div>
+              <input 
+                type="email" 
+                placeholder="Email address"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="w-full px-5 py-3.5 rounded-xl bg-zinc-950/50 border border-white/5 text-white placeholder:text-zinc-500 focus:outline-none focus:border-indigo-500/50 focus:ring-1 focus:ring-indigo-500/50 transition-all font-medium"
+              />
+            </div>
+            
+            <div>
+              <input 
+                type="password" 
+                placeholder="Password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="w-full px-5 py-3.5 rounded-xl bg-zinc-950/50 border border-white/5 text-white placeholder:text-zinc-500 focus:outline-none focus:border-indigo-500/50 focus:ring-1 focus:ring-indigo-500/50 transition-all font-medium"
+              />
+            </div>
+
+            <button 
+              type="submit"
+              disabled={authLoading}
+              className="w-full py-4 bg-indigo-500 text-white font-black rounded-xl hover:bg-indigo-600 transition-all shadow-lg shadow-indigo-500/25 active:scale-[0.98] disabled:opacity-50"
+            >
+              {authLoading ? "Please wait..." : (isSignUpMode ? "Create Account" : "Log In")}
+            </button>
+          </form>
+
+          <div className="text-center mb-6">
+            <button 
+              onClick={() => {
+                setIsSignUpMode(!isSignUpMode);
+                setAuthError("");
+              }}
+              className="text-sm font-bold text-zinc-400 hover:text-indigo-400 transition-colors"
+            >
+              {isSignUpMode ? "Already have an account? Log In" : "Don't have an account? Sign Up"}
+            </button>
+          </div>
+
+          <div className="relative flex items-center py-5 mb-2">
+            <div className="flex-grow border-t border-white/5"></div>
+            <span className="flex-shrink-0 mx-4 text-xs font-black text-zinc-600 uppercase tracking-widest">Or continue with</span>
+            <div className="flex-grow border-t border-white/5"></div>
+          </div>
+
           <button 
             onClick={handleLogin}
-            className="w-full py-4 px-6 bg-white text-zinc-950 font-black rounded-2xl hover:bg-zinc-200 transition-all flex items-center justify-center gap-3 shadow-xl active:scale-[0.98]"
+            disabled={authLoading}
+            className="w-full py-3.5 px-6 bg-white text-zinc-950 font-black rounded-xl hover:bg-zinc-200 transition-all flex items-center justify-center gap-3 active:scale-[0.98] disabled:opacity-50"
           >
-            <LogIn size={20} />
-            Sign in with Google
+            <LogIn size={18} />
+            Google
           </button>
         </div>
       </div>
