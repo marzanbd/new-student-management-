@@ -59,7 +59,7 @@ export default function AuthModal({ isOpen, onClose, initialTab = 'signin' }) {
     e.preventDefault();
     setErrorMessage('');
     if (!loginEmail.trim() || !loginPassword) {
-      setErrorMessage('ইমেইল এবং পাসওয়ার্ড দুটিই পূরণ করুন। (Please enter both email and password)');
+      setErrorMessage('Please enter both email and password.');
       return;
     }
 
@@ -72,7 +72,7 @@ export default function AuthModal({ isOpen, onClose, initialTab = 'signin' }) {
       switchViewMode('app');
     } catch (err) {
       setIsLoading(false);
-      setErrorMessage(err?.message || 'লগইন ব্যর্থ হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।');
+      setErrorMessage(err?.message || 'Sign in failed. Please verify your credentials.');
     }
   };
 
@@ -96,15 +96,15 @@ export default function AuthModal({ isOpen, onClose, initialTab = 'signin' }) {
     setErrorMessage('');
 
     if (!name.trim()) {
-      setErrorMessage('অনুগ্রহ করে আপনার পূর্ণ নাম লিখুন।');
+      setErrorMessage('Please enter your full name.');
       return;
     }
     if (!email.trim() || !email.includes('@')) {
-      setErrorMessage('অনুগ্রহ করে সঠিক ইমেইল এড্রেস লিখুন।');
+      setErrorMessage('Please enter a valid email address.');
       return;
     }
     if (!password || password.length < 6) {
-      setErrorMessage('পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।');
+      setErrorMessage('Password must be at least 6 characters long.');
       return;
     }
 
@@ -126,7 +126,7 @@ export default function AuthModal({ isOpen, onClose, initialTab = 'signin' }) {
       setTimeout(() => setIsGeneratorOpen(true), 350);
     } catch (err) {
       setIsLoading(false);
-      setErrorMessage(err?.message || 'রেজিস্ট্রেশন ব্যর্থ হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।');
+      setErrorMessage(err?.message || 'Registration failed. Please try again.');
     }
   };
 
@@ -171,7 +171,7 @@ export default function AuthModal({ isOpen, onClose, initialTab = 'signin' }) {
                 : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
             }`}
           >
-            Sign In (লগইন)
+            Sign In
           </button>
           <button
             type="button"
@@ -185,7 +185,7 @@ export default function AuthModal({ isOpen, onClose, initialTab = 'signin' }) {
                 : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
             }`}
           >
-            Create Account (রেজিস্ট্রেশন)
+            Create Account
           </button>
         </div>
 
@@ -298,7 +298,7 @@ export default function AuthModal({ isOpen, onClose, initialTab = 'signin' }) {
           <form onSubmit={handleSignUp} className="space-y-2.5">
             <div>
               <label className="block text-[11px] font-semibold text-[var(--text-muted)] mb-1">
-                Full Name (পূর্ণ নাম)
+                Full Name
               </label>
               <div className="relative flex items-center">
                 <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-[var(--text-muted)]">

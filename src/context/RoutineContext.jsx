@@ -431,7 +431,7 @@ export function RoutineProvider({ children }) {
   // Auth Operations (100% Real Firebase Authentication)
   const login = useCallback(async (email, password) => {
     if (!email || !password) {
-      const msg = 'ইমেইল এবং পাসওয়ার্ড দুটিই পূরণ করুন। (Please enter both email and password)';
+      const msg = 'Please enter both email and password.';
       showToast(msg, 'error');
       throw new Error(msg);
     }
@@ -470,7 +470,7 @@ export function RoutineProvider({ children }) {
         if (cloudData?.profile) setProfile(cloudData.profile);
         setCurrentUser(userObj);
         localStorage.setItem('poly_current_user', JSON.stringify(userObj));
-        showToast(`স্বাগতম, ${userObj.name}! (Welcome back)`, 'success');
+        showToast(`Welcome back, ${userObj.name}!`, 'success');
         switchViewMode('app');
         return true;
       } catch (fbErr) {
@@ -491,20 +491,20 @@ export function RoutineProvider({ children }) {
           delete userObj.password;
           setCurrentUser(userObj);
           localStorage.setItem('poly_current_user', JSON.stringify(userObj));
-          showToast(`স্বাগতম, ${userObj.name}!`, 'success');
+          showToast(`Welcome back, ${userObj.name}!`, 'success');
           switchViewMode('app');
           return true;
         } else {
-          const passErr = 'ভুল পাসওয়ার্ড দেওয়া হয়েছে। (Incorrect password)';
+          const passErr = 'Incorrect password. Please try again.';
           showToast(passErr, 'error');
           throw new Error(passErr);
         }
       }
     } catch (err) {
-      if (err.message.includes('পাসওয়ার্ড')) throw err;
+      if (err.message.toLowerCase().includes('password')) throw err;
     }
 
-    const notFoundErr = 'কোনো অ্যাকাউন্ট পাওয়া যায়নি। অনুগ্রহ করে নতুন অ্যাকাউন্ট তৈরি করুন। (No account found)';
+    const notFoundErr = 'No account found with this email. Please sign up first.';
     showToast(notFoundErr, 'error');
     throw new Error(notFoundErr);
   }, [loginAsReservedCreator, profile, showToast, switchViewMode]);
@@ -545,9 +545,9 @@ export function RoutineProvider({ children }) {
 
         if (!hasSavedOnboarding) {
           setIsOnboardingActive(true);
-          showToast(`স্বাগতম, ${googleUser.name}! অনুগ্রহ করে আপনার পলিটেকনিক ও বিষয়সমূহ নির্ধারণ করুন।`, 'info');
+          showToast(`Welcome, ${googleUser.name}! Please setup your polytechnic subjects and routine.`, 'info');
         } else {
-          showToast(`Google একাউন্ট দিয়ে সাইন ইন সফল! স্বাগতম, ${googleUser.name}!`, 'success');
+          showToast(`Signed in with Google! Welcome back, ${googleUser.name}!`, 'success');
         }
 
         switchViewMode('app');
@@ -567,7 +567,7 @@ export function RoutineProvider({ children }) {
 
   const signup = useCallback(async (userData) => {
     if (!userData.email || !userData.password) {
-      const msg = 'ইমেইল এবং পাসওয়ার্ড দুটিই পূরণ করুন। (Email and password required)';
+      const msg = 'Please enter both email and password.';
       showToast(msg, 'error');
       throw new Error(msg);
     }
@@ -629,7 +629,7 @@ export function RoutineProvider({ children }) {
     localStorage.setItem('poly_current_user', JSON.stringify(sessionUser));
     localStorage.setItem('student_profile', JSON.stringify(sessionUser));
 
-    showToast(`রেজিস্ট্রেশন সফল! স্বাগতম, ${newUser.name}!`, 'success');
+    showToast(`Account registered successfully! Welcome, ${newUser.name}!`, 'success');
     switchViewMode('app');
 
     // Automatically launch Smart Routine Generator Questionnaire for the new student!
@@ -650,7 +650,7 @@ export function RoutineProvider({ children }) {
     }
     setCurrentUser(null);
     localStorage.removeItem('poly_current_user');
-    showToast('সফলভাবে সাইন আউট হয়েছে। (Signed out)', 'info');
+    showToast('Signed out successfully.', 'info');
     switchViewMode('landing');
   }, [showToast, switchViewMode]);
 
@@ -842,11 +842,22 @@ export function RoutineProvider({ children }) {
   }, [profile, currentUser, triggerCloudSync]);
 
   // Complete Academic Onboarding & Synthesize Custom Routine
-  const completeOnboarding = useCallback(async ({ name, polytechnic, department, departmentId, semester, shift, studentStatus = 'regular', subjects: customSubjects }) => {
-    // 1. Synthesize weekly routine customized to shift & subjects
+  const completeOnboarding = useCallback(async ({
+    name,
+    polytechnic,
+    department,
+    departmentId,
+    semester,
+    shift,
+    studentStatus = 'regular',
+    subjects: customSubjects,
+    skills: selectedSkills = []
+  }) => {
+    // 1. Synthesize weekly routine customized to shift, subjects, and optional skills
     const synthesized = generateSmartRoutine({
       shift: shift || 'morning',
       subjects: customSubjects || [],
+      extraSkills: selectedSkills || [],
       collegeDays: ['sat', 'sun', 'mon', 'tue', 'wed', 'thu']
     });
 
@@ -863,6 +874,7 @@ export function RoutineProvider({ children }) {
       shift: shift || profile.shift,
       studentStatus: studentStatus || 'regular',
       isIrregular: studentStatus === 'irregular',
+      skills: selectedSkills || [],
       hasCompletedOnboarding: true
     };
 
@@ -892,7 +904,7 @@ export function RoutineProvider({ children }) {
     }
 
     setIsOnboardingActive(false);
-    showToast(`স্বাগতম ${updatedProfile.name}! আপনার রুটিন ও ড্যাশবোর্ড তৈরি সম্পন্ন।`, 'success');
+    showToast(`Welcome ${updatedProfile.name}! Your smart academic routine has been generated.`, 'success');
     switchViewMode('app');
   }, [profile, currentUser, showToast, switchViewMode]);
 

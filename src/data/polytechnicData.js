@@ -65,23 +65,23 @@ export const POLYTECHNIC_INSTITUTES = [
 ];
 
 export const POLYTECHNIC_TECHNOLOGIES = [
-  { id: 'cst', name: 'Computer Science & Technology (CST)', shortName: 'Computer (CST)' },
-  { id: 'civil', name: 'Civil Technology', shortName: 'Civil' },
-  { id: 'electrical', name: 'Electrical Technology', shortName: 'Electrical' },
-  { id: 'mechanical', name: 'Mechanical Technology', shortName: 'Mechanical' },
-  { id: 'electronics', name: 'Electronics Technology', shortName: 'Electronics' },
-  { id: 'power', name: 'Power Technology', shortName: 'Power' },
-  { id: 'automobile', name: 'Automobile Technology', shortName: 'Automobile' },
-  { id: 'architecture', name: 'Architecture Technology', shortName: 'Architecture' },
-  { id: 'telecom', name: 'Telecommunication Technology', shortName: 'Telecom' },
-  { id: 'textile', name: 'Textile Engineering', shortName: 'Textile' },
-  { id: 'food', name: 'Food Technology', shortName: 'Food' },
-  { id: 'chemical', name: 'Chemical Technology', shortName: 'Chemical' },
-  { id: 'environmental', name: 'Environmental Technology', shortName: 'Environmental' },
-  { id: 'rac', name: 'Refrigeration & Air Conditioning (RAC)', shortName: 'RAC' },
-  { id: 'electro_medical', name: 'Electro-Medical Technology', shortName: 'Electro-Medical' },
-  { id: 'mechatronics', name: 'Mechatronics Technology', shortName: 'Mechatronics' },
-  { id: 'other', name: 'Other Technology', shortName: 'General Engineering' }
+  { id: 'cst', name: 'Computer Science & Technology (CST) - Code: 85', shortName: 'Computer (CST)', code: '85' },
+  { id: 'civil', name: 'Civil Technology - Code: 64', shortName: 'Civil', code: '64' },
+  { id: 'electrical', name: 'Electrical Technology - Code: 67', shortName: 'Electrical', code: '67' },
+  { id: 'mechanical', name: 'Mechanical Technology - Code: 70', shortName: 'Mechanical', code: '70' },
+  { id: 'electronics', name: 'Electronics Technology - Code: 68', shortName: 'Electronics', code: '68' },
+  { id: 'power', name: 'Power Technology - Code: 71', shortName: 'Power', code: '71' },
+  { id: 'automobile', name: 'Automobile Technology - Code: 62', shortName: 'Automobile', code: '62' },
+  { id: 'architecture', name: 'Architecture Technology - Code: 61', shortName: 'Architecture', code: '61' },
+  { id: 'telecom', name: 'Telecommunication Technology - Code: 94', shortName: 'Telecom', code: '94' },
+  { id: 'textile', name: 'Textile Engineering - Code: 11', shortName: 'Textile', code: '11' },
+  { id: 'food', name: 'Food Technology - Code: 69', shortName: 'Food', code: '69' },
+  { id: 'chemical', name: 'Chemical Technology - Code: 63', shortName: 'Chemical', code: '63' },
+  { id: 'environmental', name: 'Environmental Technology - Code: 90', shortName: 'Environmental', code: '90' },
+  { id: 'rac', name: 'Refrigeration & Air Conditioning (RAC) - Code: 72', shortName: 'RAC', code: '72' },
+  { id: 'electro_medical', name: 'Electro-Medical Technology - Code: 86', shortName: 'Electro-Medical', code: '86' },
+  { id: 'mechatronics', name: 'Mechatronics Technology - Code: 92', shortName: 'Mechatronics', code: '92' },
+  { id: 'other', name: 'Other / General Engineering - Code: GEN', shortName: 'General', code: 'GEN' }
 ];
 
 export const SEMESTERS = [

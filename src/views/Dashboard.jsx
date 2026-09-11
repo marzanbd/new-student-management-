@@ -129,14 +129,14 @@ export default function Dashboard({ setTab, onOpenPomodoro }) {
                   ? 'bg-amber-500/10 text-amber-400 border-amber-500/20'
                   : 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20'
               }`}>
-                {profile?.shift === 'morning' ? '🌅 ১ম শিফট (০৮:০০ – ০১:১৫)' : '☀️ ২য় শিফট (০১:৩০ – ০৬:০০)'}
+                {profile?.shift === 'morning' ? '🌅 1st Shift (08:00 AM – 01:15 PM)' : '☀️ 2nd Shift (01:30 PM – 06:00 PM)'}
               </span>
               <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold border ${
                 profile?.isIrregular || profile?.studentStatus === 'irregular'
                   ? 'bg-rose-500/10 text-rose-400 border-rose-500/20'
                   : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
               }`}>
-                {profile?.isIrregular || profile?.studentStatus === 'irregular' ? '⚠️ ইরেগুলার (৪+ রেফার্ড)' : '🎓 রেগুলার শিক্ষার্থী'}
+                {profile?.isIrregular || profile?.studentStatus === 'irregular' ? '⚠️ Irregular Student' : '🎓 Regular Student'}
               </span>
             </div>
             <p className="text-xs text-[var(--text-muted)] flex items-center gap-2 flex-wrap">
@@ -153,7 +153,7 @@ export default function Dashboard({ setTab, onOpenPomodoro }) {
               onClick={() => setIsOnboardingActive(true)}
               className="px-3 py-1.5 rounded-lg border border-[var(--surface-border)] text-xs text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[var(--text-muted)] transition-all cursor-pointer"
             >
-              ⚙️ শিফট বা বিষয় পরিবর্তন
+              ⚙️ Edit Profile & Subjects
             </button>
           </div>
         </div>
@@ -472,7 +472,7 @@ export default function Dashboard({ setTab, onOpenPomodoro }) {
                     </span>
                     {sub.isReferred && (
                       <span className="text-[9px] px-1 py-0.2 rounded bg-rose-500/20 text-rose-400 font-bold border border-rose-500/30">
-                        রেফার্ড
+                        Referred
                       </span>
                     )}
                   </div>

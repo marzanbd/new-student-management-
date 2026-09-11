@@ -74,21 +74,21 @@ export function getFirebaseErrorMessage(error) {
   switch (code) {
     case 'auth/invalid-credential':
     case 'auth/wrong-password':
-      return 'ভুল ইমেইল বা পাসওয়ার্ড দেওয়া হয়েছে। অনুগ্রহ করে আবার যাচাই করুন। (Invalid email or password)';
+      return 'Invalid email or password. Please verify your credentials and try again.';
     case 'auth/user-not-found':
-      return 'এই ইমেইলে কোনো অ্যাকাউন্ট পাওয়া যায়নি। দয়া করে রেজিস্ট্রেশন করুন। (No account found)';
+      return 'No account found with this email. Please sign up first.';
     case 'auth/email-already-in-use':
-      return 'এই ইমেইল দিয়ে ইতোমধ্যে অ্যাকাউন্ট রয়েছে। দয়া করে সাইন ইন করুন। (Email already registered)';
+      return 'This email address is already registered. Please sign in instead.';
     case 'auth/weak-password':
-      return 'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে। (Password must be at least 6 characters)';
+      return 'Password must be at least 6 characters long.';
     case 'auth/invalid-email':
-      return 'অনুগ্রহ করে সঠিক ইমেইল এড্রেস লিখুন। (Please enter a valid email)';
+      return 'Please enter a valid email address.';
     case 'auth/network-request-failed':
-      return 'ইন্টারনেট সংযোগে সমস্যা হয়েছে। আপনার কানেকশন চেক করুন। (Network connection failed)';
+      return 'Network connection failed. Please check your internet connection.';
     case 'auth/popup-closed-by-user':
-      return 'Google সাইন-ইন উইন্ডো বন্ধ করা হয়েছে। (Google sign-in cancelled)';
+      return 'Google sign-in popup was closed before completing authentication.';
     case 'auth/too-many-requests':
-      return 'অতিরিক্ত ভুলের কারণে সাময়িকভাবে ব্লক করা হয়েছে। কিছুক্ষণ পর চেষ্টা করুন। (Too many attempts)';
+      return 'Access temporarily disabled due to many failed attempts. Please try again later.';
     default:
       return error.message || 'Authentication error. Please try again.';
   }

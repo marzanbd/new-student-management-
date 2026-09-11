@@ -74,7 +74,7 @@ export default function AuthPage({ onBackToHome }) {
     e.preventDefault();
     setErrorMessage('');
     if (!loginEmail.trim() || !loginPassword) {
-      setErrorMessage('ইমেইল এবং পাসওয়ার্ড দুটিই পূরণ করুন। (Please enter both email and password)');
+      setErrorMessage('Please enter both email and password.');
       return;
     }
 
@@ -86,7 +86,7 @@ export default function AuthPage({ onBackToHome }) {
       switchViewMode('app');
     } catch (err) {
       setIsLoading(false);
-      setErrorMessage(err?.message || 'লগইন ব্যর্থ হয়েছে। আপনার ইমেইল ও পাসওয়ার্ড যাচাই করুন।');
+      setErrorMessage(err?.message || 'Sign in failed. Please verify your email and password.');
     }
   };
 
@@ -109,15 +109,15 @@ export default function AuthPage({ onBackToHome }) {
     setErrorMessage('');
 
     if (!name.trim()) {
-      setErrorMessage('অনুগ্রহ করে আপনার পূর্ণ নাম লিখুন। (Please enter your full name)');
+      setErrorMessage('Please enter your full name.');
       return;
     }
     if (!email.trim() || !email.includes('@')) {
-      setErrorMessage('অনুগ্রহ করে সঠিক ইমেইল এড্রেস লিখুন। (Please enter a valid email)');
+      setErrorMessage('Please enter a valid email address.');
       return;
     }
     if (!password || password.length < 6) {
-      setErrorMessage('পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে। (Password must be at least 6 characters)');
+      setErrorMessage('Password must be at least 6 characters long.');
       return;
     }
 
@@ -141,7 +141,7 @@ export default function AuthPage({ onBackToHome }) {
       }, 350);
     } catch (err) {
       setIsLoading(false);
-      setErrorMessage(err?.message || 'অ্যাকাউন্ট তৈরিতে সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।');
+      setErrorMessage(err?.message || 'Account creation failed. Please try again.');
     }
   };
 
@@ -295,7 +295,7 @@ export default function AuthPage({ onBackToHome }) {
                         : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
                     }`}
                   >
-                    Sign In (লগইন)
+                    Sign In
                   </button>
 
                   <button
@@ -311,7 +311,7 @@ export default function AuthPage({ onBackToHome }) {
                         : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
                     }`}
                   >
-                    Create Account (রেজিস্ট্রেশন)
+                    Create Account
                   </button>
                 </div>
               </div>
@@ -364,7 +364,7 @@ export default function AuthPage({ onBackToHome }) {
                   {/* Email Input */}
                   <div>
                     <label className="block text-[11px] font-semibold text-[var(--text-muted)] mb-1.5">
-                      Email Address (ইমেইল এড্রেস)
+                      Email Address
                     </label>
                     <div className="relative flex items-center">
                       <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-[var(--text-muted)]">
@@ -384,7 +384,7 @@ export default function AuthPage({ onBackToHome }) {
                   {/* Password Input with Show/Hide Eye Toggle */}
                   <div>
                     <label className="block text-[11px] font-semibold text-[var(--text-muted)] mb-1.5">
-                      Password (পাসওয়ার্ড)
+                      Password
                     </label>
                     <div className="relative flex items-center">
                       <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-[var(--text-muted)]">
@@ -444,7 +444,7 @@ export default function AuthPage({ onBackToHome }) {
                   {/* Full Name */}
                   <div>
                     <label className="block text-[11px] font-semibold text-[var(--text-muted)] mb-1">
-                      Full Name (পূর্ণ নাম)
+                      Full Name
                     </label>
                     <div className="relative flex items-center">
                       <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-[var(--text-muted)]">
@@ -465,7 +465,7 @@ export default function AuthPage({ onBackToHome }) {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <div>
                       <label className="block text-[11px] font-semibold text-[var(--text-muted)] mb-1">
-                        Department (টেকনোলজি)
+                        Department / Technology
                       </label>
                       <div className="relative flex items-center">
                         <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-[var(--text-muted)]">
@@ -490,7 +490,7 @@ export default function AuthPage({ onBackToHome }) {
 
                     <div>
                       <label className="block text-[11px] font-semibold text-[var(--text-muted)] mb-1">
-                        Semester (পর্ব)
+                        Semester
                       </label>
                       <div className="relative flex items-center">
                         <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-[var(--text-muted)]">
@@ -517,7 +517,7 @@ export default function AuthPage({ onBackToHome }) {
                   {/* Shift Selection */}
                   <div>
                     <label className="block text-[11px] font-semibold text-[var(--text-muted)] mb-1">
-                      College Shift (শিফট)
+                      College Shift
                     </label>
                     <div className="grid grid-cols-2 gap-2">
                       <button
@@ -557,7 +557,7 @@ export default function AuthPage({ onBackToHome }) {
                   {/* Polytechnic Institute */}
                   <div>
                     <label className="block text-[11px] font-semibold text-[var(--text-muted)] mb-1">
-                      Polytechnic Institute (ইনস্টিটিউট)
+                      Polytechnic Institute
                     </label>
                     <div className="relative flex items-center">
                       <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-[var(--text-muted)]">
@@ -582,7 +582,7 @@ export default function AuthPage({ onBackToHome }) {
                   {/* Email Address */}
                   <div>
                     <label className="block text-[11px] font-semibold text-[var(--text-muted)] mb-1">
-                      Email Address (ইমেইল এড্রেস)
+                      Email Address
                     </label>
                     <div className="relative flex items-center">
                       <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-[var(--text-muted)]">
@@ -602,7 +602,7 @@ export default function AuthPage({ onBackToHome }) {
                   {/* Password */}
                   <div>
                     <label className="block text-[11px] font-semibold text-[var(--text-muted)] mb-1">
-                      Password (পাসওয়ার্ড - কমপক্ষে ৬ অক্ষর)
+                      Password (min 6 characters)
                     </label>
                     <div className="relative flex items-center">
                       <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-[var(--text-muted)]">

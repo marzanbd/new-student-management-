@@ -224,7 +224,7 @@ export default function SmartRoutineGeneratorModal({ isOpen, onClose }) {
                   <span>Question 1 of 5</span>
                 </div>
                 <h3 className="text-lg sm:text-xl font-bold text-[var(--text-main)]">
-                  Where do you study? (পলিটেকনিক ইনস্টিটিউট)
+                  Where do you study? (Polytechnic Institute)
                 </h3>
                 <p className="text-xs text-[var(--text-muted)]">
                   Select your government or private polytechnic institute in Bangladesh
@@ -273,7 +273,7 @@ export default function SmartRoutineGeneratorModal({ isOpen, onClose }) {
                   <span>Question 2 of 5</span>
                 </div>
                 <h3 className="text-lg sm:text-xl font-bold text-[var(--text-main)]">
-                  What is your Engineering Department? (টেকনোলজি)
+                  What is your Engineering Department / Technology?
                 </h3>
                 <p className="text-xs text-[var(--text-muted)]">
                   Choose your engineering curriculum technology
@@ -311,7 +311,7 @@ export default function SmartRoutineGeneratorModal({ isOpen, onClose }) {
                   <span>Question 3 of 5</span>
                 </div>
                 <h3 className="text-lg sm:text-xl font-bold text-[var(--text-main)]">
-                  Which Semester are you in? (বর্তমান সেমিস্টার)
+                  Which Semester are you in?
                 </h3>
                 <p className="text-xs text-[var(--text-muted)]">
                   Select your academic semester from 1st to 8th
@@ -340,7 +340,7 @@ export default function SmartRoutineGeneratorModal({ isOpen, onClose }) {
 
               <div className="pt-3 border-t border-[var(--surface-border)] space-y-2">
                 <label className="block text-xs font-semibold text-[var(--text-main)]">
-                  Daily Study Goal (প্রতিদিন পড়াশোনার টার্গেট):{' '}
+                  Daily Study Goal:{' '}
                   <span className="font-mono text-[var(--text-main)] font-bold">{targetStudyHours} Hours / Day</span>
                 </label>
                 <div className="flex items-center gap-2">
@@ -372,7 +372,7 @@ export default function SmartRoutineGeneratorModal({ isOpen, onClose }) {
                   <span>Question 4 of 5</span>
                 </div>
                 <h3 className="text-lg sm:text-xl font-bold text-[var(--text-main)]">
-                  What is your College Shift? (তোমার শিফট কোনটি?)
+                  What is your College Shift?
                 </h3>
                 <p className="text-xs text-[var(--text-muted)]">
                   Your daily timetable will accurately map around your shift hours
@@ -535,7 +535,7 @@ export default function SmartRoutineGeneratorModal({ isOpen, onClose }) {
               {/* Extra Skills Badges */}
               <div className="space-y-2 pt-2 border-t border-[var(--surface-border)]">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-[var(--text-main)]">Embed Extra Skills (ঐচ্ছিক স্কিলসমূহ)</span>
+                  <span className="font-semibold text-[var(--text-main)]">Embed Extra Skills (Optional)</span>
                   <span className="text-[11px] text-[var(--text-muted)] font-mono">Selected: {selectedSkills.length}</span>
                 </div>
                 <div className="flex items-center gap-1.5 flex-wrap">

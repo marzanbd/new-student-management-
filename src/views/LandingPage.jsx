@@ -406,7 +406,7 @@ export default function LandingPage({ onOpenAuth, onOpenGenerator }) {
     e.preventDefault();
     setOnPageErrorMessage('');
     if (!authEmail.trim() || !authPassword) {
-      setOnPageErrorMessage('ইমেইল এবং পাসওয়ার্ড দুটিই পূরণ করুন। (Please enter email & password)');
+      setOnPageErrorMessage('Please enter both email and password.');
       return;
     }
     setAuthLoading(true);
@@ -421,7 +421,7 @@ export default function LandingPage({ onOpenAuth, onOpenGenerator }) {
       switchViewMode('app');
     } catch (err) {
       setAuthLoading(false);
-      setOnPageErrorMessage(err?.message || 'লগইন ব্যর্থ হয়েছে।');
+      setOnPageErrorMessage(err?.message || 'Sign in failed. Please try again.');
     }
   };
 
@@ -429,11 +429,11 @@ export default function LandingPage({ onOpenAuth, onOpenGenerator }) {
     e.preventDefault();
     setOnPageErrorMessage('');
     if (!authName.trim() || !authEmail.trim() || !authPassword) {
-      setOnPageErrorMessage('অনুগ্রহ করে সকল প্রয়োজনীয় তথ্য পূরণ করুন। (Please fill all fields)');
+      setOnPageErrorMessage('Please fill in all required fields.');
       return;
     }
     if (authPassword.length < 6) {
-      setOnPageErrorMessage('পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে। (Password min 6 chars)');
+      setOnPageErrorMessage('Password must be at least 6 characters long.');
       return;
     }
     setAuthLoading(true);
@@ -456,7 +456,7 @@ export default function LandingPage({ onOpenAuth, onOpenGenerator }) {
       switchViewMode('app');
     } catch (err) {
       setAuthLoading(false);
-      setOnPageErrorMessage(err?.message || 'রেজিস্ট্রেশন ব্যর্থ হয়েছে।');
+      setOnPageErrorMessage(err?.message || 'Registration failed. Please try again.');
     }
   };
 
@@ -648,7 +648,7 @@ export default function LandingPage({ onOpenAuth, onOpenGenerator }) {
             className="btn-primary text-sm py-3 px-6 w-full sm:w-auto font-semibold shadow-xl flex items-center justify-center gap-2 group transition-all cursor-pointer"
           >
             <Sparkles size={15} className="text-amber-400 group-hover:rotate-12 transition-transform" />
-            <span>Create My Polytechnic Routine (রেজিস্ট্রেশন)</span>
+            <span>Create My Polytechnic Routine</span>
             <ArrowRight size={15} />
           </motion.button>
 
@@ -659,7 +659,7 @@ export default function LandingPage({ onOpenAuth, onOpenGenerator }) {
             className="btn-secondary text-sm py-3 px-6 w-full sm:w-auto font-semibold flex items-center justify-center gap-2 cursor-pointer"
           >
             <LogIn size={15} />
-            <span>Sign In to Workstation (লগইন)</span>
+            <span>Sign In to Workstation</span>
           </motion.button>
         </motion.div>
 
@@ -1365,7 +1365,7 @@ export default function LandingPage({ onOpenAuth, onOpenGenerator }) {
               }`}
             >
               <LogIn size={13} />
-              <span>Sign In (লগইন)</span>
+              <span>Sign In</span>
             </button>
 
             <button
@@ -1381,13 +1381,13 @@ export default function LandingPage({ onOpenAuth, onOpenGenerator }) {
               }`}
             >
               <UserPlus size={13} />
-              <span>Create Account (রেজিস্ট্রেশন)</span>
+              <span>Create Account</span>
             </button>
           </div>
 
           {/* Dedicated Full Page Link Banner */}
           <div className="flex items-center justify-between p-3 rounded-xl border border-[var(--surface-border)] bg-[var(--bg-base)] text-xs text-[var(--text-muted)]">
-            <span>আলাদা ফুল-স্ক্রিন পেজে যেতে চান?</span>
+            <span>Prefer full-screen authentication?</span>
             <button
               type="button"
               onClick={() => switchViewMode('auth', onPageAuthTab)}
@@ -1503,7 +1503,7 @@ export default function LandingPage({ onOpenAuth, onOpenGenerator }) {
             <form onSubmit={handleOnPageSignUp} className="space-y-3 pt-1">
               <div>
                 <label className="block text-[11px] font-semibold text-[var(--text-muted)] mb-1">
-                  Full Name (পূর্ণ নাম)
+                  Full Name
                 </label>
                 <div className="relative flex items-center">
                   <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-[var(--text-muted)]">

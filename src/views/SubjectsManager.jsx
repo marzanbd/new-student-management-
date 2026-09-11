@@ -107,7 +107,7 @@ export default function SubjectsManager() {
                     </span>
                     {sub.isReferred && (
                       <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-400 font-bold border border-rose-500/30">
-                        ⚠️ রেফার্ড
+                        ⚠️ Referred
                       </span>
                     )}
                   </div>
@@ -194,7 +194,7 @@ export default function SubjectsManager() {
                     onChange={(e) => setIsReferred(e.target.checked)}
                     className="rounded border-[var(--surface-border)] text-rose-500 focus:ring-rose-500 w-3.5 h-3.5"
                   />
-                  <span>⚠️ Mark as Referred Subject (রেফার্ড বিষয়)</span>
+                  <span>⚠️ Mark as Referred Subject</span>
                 </label>
               </div>
 

@@ -10,7 +10,10 @@ import {
   CheckCircle2,
   Cpu,
   Search,
-  X
+  X,
+  Code2,
+  ArrowRight,
+  ArrowLeft
 } from 'lucide-react';
 import {
   POLYTECHNIC_INSTITUTES,
@@ -18,76 +21,142 @@ import {
   SEMESTERS,
   SHIFTS
 } from '../data/polytechnicData';
-import { getRecommendedSubjects } from '../data/btebCurriculumData';
+import {
+  getRecommendedSubjects,
+  searchBtebSubjects,
+  BTEB_OPTIONAL_SKILLS
+} from '../data/btebCurriculumData';
 
 export default function AcademicOnboardingModal({ isOpen, onClose }) {
   const { currentUser, profile, completeOnboarding, showToast } = useRoutine();
 
-  // Primary wizard state: 'profile' -> 'subjects' -> 'loading'
+  // Primary wizard state: 'profile' -> 'subjects' -> 'skills' -> 'loading'
   const [stage, setStage] = useState('profile');
 
-  // Form State
+  // Stage 1: Form State
   const [studentName, setStudentName] = useState(
     currentUser?.name || profile?.name || 'Polytechnic Student'
   );
   const [polytechnic, setPolytechnic] = useState(
     profile?.polytechnic || 'Dhaka Polytechnic Institute'
   );
-  const [departmentId, setDepartmentId] = useState('cst');
+  const [departmentId, setDepartmentId] = useState(profile?.departmentId || 'cst');
   const [semester, setSemester] = useState(profile?.semester || '4th Semester');
   const [shift, setShift] = useState(profile?.shift || 'morning');
   const [studentStatus, setStudentStatus] = useState(profile?.studentStatus || 'regular'); // 'regular' or 'irregular'
   const [polySearch, setPolySearch] = useState('');
 
-  // Custom Subjects State (User-defined, editable, supporting Referred subjects)
+  // Stage 2: Subjects State
   const [subjectsList, setSubjectsList] = useState(() => {
-    return getRecommendedSubjects('cst', '4th Semester');
+    return getRecommendedSubjects(profile?.departmentId || 'cst', profile?.semester || '4th Semester');
   });
-  const [newSubjectInput, setNewSubjectInput] = useState('');
+  const [catalogSearchQuery, setCatalogSearchQuery] = useState('');
+  const [searchResults, setSearchResults] = useState([]);
+  const [customSubjectInput, setCustomSubjectInput] = useState('');
   const [isReferredCheckbox, setIsReferredCheckbox] = useState(false);
 
-  // Loading Screen Step Tracker
+  // Stage 3: Optional Skills State
+  const [selectedSkills, setSelectedSkills] = useState([]);
+
+  // Stage 4: Loading Screen Step Tracker
   const [loadingStep, setLoadingStep] = useState(1);
   const [loadingProgress, setLoadingProgress] = useState(15);
 
   const polyInputId = useId();
-  const newSubInputId = useId();
+  const searchInputId = useId();
+  const manualSubInputId = useId();
 
   if (!isOpen) return null;
 
-  // Filter polytechnics based on search
+  // Filter polytechnic institutes
   const filteredInstitutes = POLYTECHNIC_INSTITUTES.filter((inst) =>
     inst.toLowerCase().includes(polySearch.toLowerCase())
   );
 
-  // When user changes department or semester in profile stage, reload recommended subjects
+  // When changing department or semester, update subject list
   const handleDepartmentChange = (techId) => {
     setDepartmentId(techId);
-    const rec = getRecommendedSubjects(techId, semester);
-    setSubjectsList(rec);
+    if (studentStatus === 'regular') {
+      const rec = getRecommendedSubjects(techId, semester);
+      setSubjectsList(rec);
+    }
   };
 
   const handleSemesterChange = (sem) => {
     setSemester(sem);
-    const rec = getRecommendedSubjects(departmentId, sem);
-    setSubjectsList(rec);
+    if (studentStatus === 'regular') {
+      const rec = getRecommendedSubjects(departmentId, sem);
+      setSubjectsList(rec);
+    }
   };
 
-  // Add custom or referred subject manually
-  const handleAddCustomSubject = (e) => {
-    e?.preventDefault?.();
-    const cleanName = newSubjectInput.trim();
-    if (!cleanName) {
-      showToast('অনুগ্রহ করে বিষয়ের নাম লিখুন (Please enter subject name)', 'error');
+  // Live BTEB Catalog Search for Irregular / Custom subjects
+  const handleCatalogSearch = (val) => {
+    setCatalogSearchQuery(val);
+    if (!val || val.trim().length === 0) {
+      setSearchResults([]);
+      return;
+    }
+    const results = searchBtebSubjects(val);
+    setSearchResults(results);
+  };
+
+  // Add subject from BTEB Catalog
+  const handleSelectCatalogSubject = (subItem) => {
+    // Check if subject already in list
+    if (subjectsList.some((s) => s.code === subItem.code || s.name.toLowerCase() === subItem.name.toLowerCase())) {
+      showToast(`Subject "${subItem.name}" is already in your list.`, 'warning');
       return;
     }
 
-    // BTEB rule: Regular students can have at most 3 referred subjects. 4+ makes them irregular.
+    // Regular student referred limit validation
     if (isReferredCheckbox && studentStatus === 'regular') {
       const currentReferred = subjectsList.filter((s) => s.isReferred).length;
       if (currentReferred >= 3) {
         showToast(
-          'কারিগরি বোর্ডের (BTEB) নিয়ম অনুযায়ী রেগুলার শিক্ষার্থীর সর্বোচ্চ ৩টি রেফার্ড থাকতে পারে। ৪ বা ততোধিক রেফার্ড থাকলে দয়া করে "ইরেগুলার শিক্ষার্থী" সিলেক্ট করুন।',
+          'BTEB policy allows at most 3 referred subjects for regular students. Please switch to "Irregular Student" if you have 4 or more referred subjects.',
+          'error'
+        );
+        return;
+      }
+    }
+
+    const newSub = {
+      id: `sub-bteb-${subItem.code}-${subjectsList.length + 1}`,
+      name: subItem.name,
+      code: subItem.code,
+      color: subItem.color || '#3b82f6',
+      icon: subItem.icon || '📖',
+      isReferred: isReferredCheckbox
+    };
+
+    setSubjectsList((prev) => [...prev, newSub]);
+    setCatalogSearchQuery('');
+    setSearchResults([]);
+    setIsReferredCheckbox(false);
+    showToast(
+      isReferredCheckbox
+        ? `Referred subject "${subItem.name}" (${subItem.code}) added!`
+        : `Subject "${subItem.name}" (${subItem.code}) added!`,
+      'success'
+    );
+  };
+
+  // Add custom manual subject
+  const handleAddCustomSubject = (e) => {
+    e?.preventDefault?.();
+    const cleanName = customSubjectInput.trim();
+    if (!cleanName) {
+      showToast('Please enter a subject name.', 'error');
+      return;
+    }
+
+    // Regular student referred limit validation
+    if (isReferredCheckbox && studentStatus === 'regular') {
+      const currentReferred = subjectsList.filter((s) => s.isReferred).length;
+      if (currentReferred >= 3) {
+        showToast(
+          'BTEB policy allows at most 3 referred subjects for regular students. Please switch to "Irregular Student" if you have 4 or more referred subjects.',
           'error'
         );
         return;
@@ -100,7 +169,7 @@ export default function AcademicOnboardingModal({ isOpen, onClose }) {
     const code = cleanName.length > 4 ? cleanName.slice(0, 4).toUpperCase() : cleanName.toUpperCase();
 
     const newSub = {
-      id: `sub-custom-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
+      id: `sub-custom-${cleanName.toLowerCase().replace(/[^a-z0-9]/g, '')}-${subjectsList.length + 1}`,
       name: cleanName,
       code,
       color,
@@ -109,51 +178,68 @@ export default function AcademicOnboardingModal({ isOpen, onClose }) {
     };
 
     setSubjectsList((prev) => [...prev, newSub]);
-    setNewSubjectInput('');
+    setCustomSubjectInput('');
     setIsReferredCheckbox(false);
     showToast(
       isReferredCheckbox
-        ? `⚠️ রেফার্ড বিষয় "${cleanName}" যুক্ত করা হয়েছে!`
-        : `"${cleanName}" বিষয় যুক্ত করা হয়েছে!`,
+        ? `Referred subject "${cleanName}" added!`
+        : `Subject "${cleanName}" added!`,
       'success'
     );
   };
 
   const handleRemoveSubject = (id) => {
     if (subjectsList.length <= 1) {
-      showToast('কমপক্ষে একটি বিষয় রাখা আবশ্যক (Keep at least 1 subject)', 'error');
+      showToast('Please keep at least 1 subject in your schedule.', 'error');
       return;
     }
     setSubjectsList((prev) => prev.filter((s) => s.id !== id));
   };
 
-  // Transition to animated loading screen and synthesize routine
+  // Toggle optional skill
+  const handleToggleSkill = (skill) => {
+    setSelectedSkills((prev) => {
+      const exists = prev.some((s) => s.id === skill.id);
+      if (exists) {
+        return prev.filter((s) => s.id !== skill.id);
+      } else {
+        return [...prev, skill];
+      }
+    });
+  };
+
+  // Synthesize routine with animated loading screen
   const handleStartSynthesis = async () => {
     if (subjectsList.length === 0) {
-      showToast('কমপক্ষে ২-৩ টি বিষয় সিলেক্ট বা লিখুন (Add at least 2-3 subjects)', 'error');
+      showToast('Please add at least 1-2 subjects before generating routine.', 'error');
       return;
     }
 
     setStage('loading');
     setLoadingStep(1);
-    setLoadingProgress(25);
+    setLoadingProgress(20);
 
     // Step 1: Analyzing curriculum
     await new Promise((r) => setTimeout(r, 450));
     setLoadingStep(2);
-    setLoadingProgress(55);
+    setLoadingProgress(45);
 
-    // Step 2: Loading theory & lab periods
+    // Step 2: Mapping theory & lab periods
     await new Promise((r) => setTimeout(r, 500));
     setLoadingStep(3);
-    setLoadingProgress(80);
+    setLoadingProgress(70);
 
-    // Step 3: Aligning shift & saving to Firestore
+    // Step 3: Integrating optional skills & shift
     await new Promise((r) => setTimeout(r, 550));
     setLoadingStep(4);
+    setLoadingProgress(90);
+
+    // Step 4: Finalizing & saving
+    await new Promise((r) => setTimeout(r, 400));
+    setLoadingStep(5);
     setLoadingProgress(100);
 
-    await new Promise((r) => setTimeout(r, 400));
+    await new Promise((r) => setTimeout(r, 350));
 
     // Execute completion in context & Firebase
     const selectedTechObj = POLYTECHNIC_TECHNOLOGIES.find((t) => t.id === departmentId);
@@ -168,11 +254,12 @@ export default function AcademicOnboardingModal({ isOpen, onClose }) {
         semester,
         shift,
         studentStatus,
-        subjects: subjectsList
+        subjects: subjectsList,
+        skills: selectedSkills
       });
 
       confetti({
-        particleCount: 120,
+        particleCount: 140,
         spread: 90,
         origin: { y: 0.6 }
       });
@@ -188,31 +275,33 @@ export default function AcademicOnboardingModal({ isOpen, onClose }) {
         {/* Top Header Glow Bar */}
         <div className="h-1.5 w-full bg-gradient-to-r from-emerald-500 via-blue-500 to-indigo-500" />
 
-        {/* Close / Skip button */}
+        {/* Close Button */}
         {stage !== 'loading' && (
           <button
             type="button"
             onClick={onClose}
             className="absolute top-4 right-4 p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--surface-border)]/50 transition-all cursor-pointer z-10"
-            title="বন্ধ করুন"
+            title="Close"
           >
             <X className="w-4 h-4" />
           </button>
         )}
 
-        {/* STAGE 1: ACADEMIC PROFILE DISCOVERY */}
+        {/* ============================================================ */}
+        {/* STAGE 1: ACADEMIC PROFILE & STATUS DISCOVERY                */}
+        {/* ============================================================ */}
         {stage === 'profile' && (
           <div className="p-5 sm:p-7 space-y-6">
             <div className="text-center space-y-1.5">
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-semibold">
                 <Sparkles className="w-3.5 h-3.5" />
-                <span>প্রথম ধাপ: শিক্ষার্থী তথ্য ও শিফট নির্বাচন</span>
+                <span>Step 1 of 3: Academic Profile & Shift Setup</span>
               </div>
               <h2 className="text-xl sm:text-2xl font-bold text-[var(--text-main)]">
-                আপনার একাডেমিক প্রোফাইল সেটআপ করুন
+                Configure Your Polytechnic Profile
               </h2>
               <p className="text-xs sm:text-sm text-[var(--text-muted)] max-w-md mx-auto">
-                গুগল বা ফায়ারবেসে আপনার নাম এসেছে, এবার আপনার পলিটেকনিক, ডিপার্টমেন্ট ও শিফট নির্বাচন করুন।
+                Select your polytechnic institute, department, semester, and official shift to personalize your timetable.
               </p>
             </div>
 
@@ -220,21 +309,21 @@ export default function AcademicOnboardingModal({ isOpen, onClose }) {
               {/* Student Name */}
               <div>
                 <label className="block text-xs font-semibold text-[var(--text-muted)] mb-1.5">
-                  আপনার নাম (Student Name)
+                  Full Name (Student Name)
                 </label>
                 <input
                   type="text"
                   value={studentName}
                   onChange={(e) => setStudentName(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--surface-border)] bg-[var(--bg-base)] text-sm text-[var(--text-main)] focus:ring-2 focus:ring-[var(--accent-primary)]/20 focus:border-[var(--accent-primary)] transition-all"
-                  placeholder="আপনার নাম লিখুন"
+                  placeholder="Enter your full name"
                 />
               </div>
 
               {/* Polytechnic Institute Searchable Selection */}
               <div>
                 <label htmlFor={polyInputId} className="block text-xs font-semibold text-[var(--text-muted)] mb-1.5">
-                  পলিটেকনিক ইনস্টিটিউট (Polytechnic Institute)
+                  Polytechnic Institute
                 </label>
                 <div className="relative mb-2">
                   <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--text-muted)]" />
@@ -243,7 +332,7 @@ export default function AcademicOnboardingModal({ isOpen, onClose }) {
                     type="text"
                     value={polySearch}
                     onChange={(e) => setPolySearch(e.target.value)}
-                    placeholder="পলিটেকনিকের নাম খুঁজুন (যেমন: Dhaka, Chittagong...)"
+                    placeholder="Search polytechnic (e.g., Dhaka, Chittagong, Sylhet...)"
                     className="w-full pl-9 pr-3.5 py-2 rounded-lg border border-[var(--surface-border)] bg-[var(--bg-base)] text-xs text-[var(--text-main)] focus:ring-1 focus:ring-[var(--accent-primary)]"
                   />
                 </div>
@@ -264,7 +353,7 @@ export default function AcademicOnboardingModal({ isOpen, onClose }) {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
                   <label className="block text-xs font-semibold text-[var(--text-muted)] mb-1.5">
-                    ডিপার্টমেন্ট / টেকনোলজি
+                    Department / Technology (17 BTEB Techs)
                   </label>
                   <select
                     value={departmentId}
@@ -281,7 +370,7 @@ export default function AcademicOnboardingModal({ isOpen, onClose }) {
 
                 <div>
                   <label className="block text-xs font-semibold text-[var(--text-muted)] mb-1.5">
-                    বর্তমান সেমিস্টার
+                    Current Semester
                   </label>
                   <select
                     value={semester}
@@ -300,7 +389,7 @@ export default function AcademicOnboardingModal({ isOpen, onClose }) {
               {/* Student Status: Regular vs Irregular (BTEB Rules) */}
               <div>
                 <label className="block text-xs font-semibold text-[var(--text-muted)] mb-2">
-                  শিক্ষার্থীর ধরন (BTEB Status)
+                  Academic Standing (BTEB Status)
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <button
@@ -327,13 +416,13 @@ export default function AcademicOnboardingModal({ isOpen, onClose }) {
                       </span>
                     </div>
                     <p className="font-bold text-xs sm:text-sm text-[var(--text-main)] mt-2">
-                      রেগুলার শিক্ষার্থী (Regular)
+                      Regular Student
                     </p>
                     <p className="text-[10px] text-emerald-400 mt-0.5 font-medium">
-                      বর্তমান সেমিস্টার + সর্বোচ্চ ৩টি রেফার্ড
+                      Current Semester + Max 3 Referred Subjects
                     </p>
                     <p className="text-[10px] text-[var(--text-muted)] mt-1">
-                      বর্তমান সেমিস্টারের সকল ক্লাসে অংশ নেয়। প্রয়োজনে সর্বোচ্চ ৩টি বিষয়ে রেফার্ড থাকতে পারে।
+                      Attends all standard semester classes. BTEB policy permits up to 3 referred exam subjects.
                     </p>
                   </button>
 
@@ -359,13 +448,13 @@ export default function AcademicOnboardingModal({ isOpen, onClose }) {
                       </span>
                     </div>
                     <p className="font-bold text-xs sm:text-sm text-[var(--text-main)] mt-2">
-                      ইরেগুলার শিক্ষার্থী (Irregular)
+                      Irregular Student
                     </p>
                     <p className="text-[10px] text-amber-400 mt-0.5 font-medium">
-                      ৪ বা ততোধিক রেফার্ড / সেমিস্টার ড্রপ
+                      4+ Referred Subjects / Semester Drop / Repeat
                     </p>
                     <p className="text-[10px] text-[var(--text-muted)] mt-1">
-                      ৪টির বেশি রেফার্ড বা নির্দিষ্ট বিষয়সমূহ পড়ার ক্ষেত্রে। বিষয় সংখ্যা কম-বেশি হতে পারে।
+                      Enables full curriculum live search to choose specific subjects across any semester or department.
                     </p>
                   </button>
                 </div>
@@ -374,7 +463,7 @@ export default function AcademicOnboardingModal({ isOpen, onClose }) {
               {/* Shift Selector (1st Shift Morning vs 2nd Shift Day) */}
               <div>
                 <label className="block text-xs font-semibold text-[var(--text-muted)] mb-2">
-                  আপনার শিফট নির্বাচন করুন (Official College Shift)
+                  Official College Shift
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {SHIFTS.map((s) => {
@@ -409,8 +498,8 @@ export default function AcademicOnboardingModal({ isOpen, onClose }) {
                         </p>
                         <p className="text-[10px] text-[var(--text-muted)] mt-1 line-clamp-2">
                           {isMorning
-                            ? 'সকালে কলেজ ও ল্যাব। বিকাল ও সন্ধ্যায় সেলফ স্টাডি ও স্কিল প্র্যাকটিস।'
-                            : 'সকালে সেলফ স্টাডি। দুপুর ও বিকেলে কলেজ এবং সন্ধ্যায় রিভিশন।'}
+                            ? 'Classes & labs in morning. Afternoon & evening reserved for self-study and skill tracks.'
+                            : 'Morning for deep self-study. Afternoon classes & evening revision.'}
                         </p>
                       </button>
                     );
@@ -426,35 +515,38 @@ export default function AcademicOnboardingModal({ isOpen, onClose }) {
                 onClick={() => setStage('subjects')}
                 className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all shadow-md cursor-pointer"
               >
-                <span>পরবর্তী ধাপ: বিষয় ও রেফার্ড বিষয় ইনপুট দিন</span>
-                <span className="text-base">➔</span>
+                <span>Continue: Select Subjects</span>
+                <ArrowRight className="w-4 h-4" />
               </button>
             </div>
           </div>
         )}
 
-        {/* STAGE 2: SUBJECTS INPUT, CUSTOM WRITING & REFERRED TAGS */}
+        {/* ============================================================ */}
+        {/* STAGE 2: BTEB SUBJECTS, LIVE SEARCH & REFERRED TAGS          */}
+        {/* ============================================================ */}
         {stage === 'subjects' && (
           <div className="p-5 sm:p-7 space-y-5">
             <div className="flex items-center justify-between">
               <div>
                 <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 text-xs font-semibold">
                   <BookOpen className="w-3.5 h-3.5" />
-                  <span>দ্বিতীয় ধাপ: বিষয় নির্বাচন ও রেফার্ড যুক্তকরণ</span>
+                  <span>Step 2 of 3: Subject Configuration</span>
                 </div>
                 <h2 className="text-lg sm:text-xl font-bold text-[var(--text-main)] mt-1.5">
-                  আপনার সাবজেক্টসমূহ নিশ্চিত করুন
+                  Confirm Your Academic & Referred Subjects
                 </h2>
                 <p className="text-xs text-[var(--text-muted)]">
-                  আমরা সিলেবাস থেকে কিছু সাবজেক্ট দিয়েছি। আপনি চাইলে লিখে নতুন বিষয় বা রেফার্ড বিষয় যুক্ত করতে পারেন।
+                  Standard subjects loaded from BTEB Probidhan-2022. You can search, add referred subjects, or remove items.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setStage('profile')}
-                className="text-xs text-[var(--text-muted)] hover:text-[var(--text-main)] underline cursor-pointer"
+                className="text-xs text-[var(--text-muted)] hover:text-[var(--text-main)] flex items-center gap-1 cursor-pointer"
               >
-                পিছনে যান
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Back</span>
               </button>
             </div>
 
@@ -468,12 +560,12 @@ export default function AcademicOnboardingModal({ isOpen, onClose }) {
                 <span className="text-base shrink-0">{studentStatus === 'regular' ? '🎓' : '⚠️'}</span>
                 <div>
                   <p className="font-bold text-xs text-[var(--text-main)]">
-                    {studentStatus === 'regular' ? 'রেগুলার শিক্ষার্থী (Regular)' : 'ইরেগুলার শিক্ষার্থী (Irregular)'}
+                    {studentStatus === 'regular' ? 'Regular Student Mode' : 'Irregular Student Mode (Custom Catalog Search)'}
                   </p>
                   <p className="text-[11px] text-[var(--text-muted)]">
                     {studentStatus === 'regular'
-                      ? `বর্তমান সেমিস্টারের বিষয়সমূহ। সর্বোচ্চ ৩টি রেফার্ড বিষয় যুক্ত করা যাবে (বর্তমানে রেফার্ড: ${subjectsList.filter(s => s.isReferred).length}/৩ টি)।`
-                      : `৪ বা ততোধিক বিষয়ে রেফার্ড রয়েছে। আপনার প্রয়োজনীয় নির্দিষ্ট বিষয়সমূহ সিলেক্ট বা লিখে যুক্ত করুন (মোট বিষয়: ${subjectsList.length} টি)।`}
+                      ? `Standard ${semester} subjects. Max 3 referred subjects allowed (Current referred: ${subjectsList.filter(s => s.isReferred).length}/3).`
+                      : `Custom schedule for 4+ referred subjects or repeaters. Total enrolled subjects: ${subjectsList.length}.`}
                   </p>
                 </div>
               </div>
@@ -482,56 +574,104 @@ export default function AcademicOnboardingModal({ isOpen, onClose }) {
                 onClick={() => setStage('profile')}
                 className="text-[11px] font-semibold text-[var(--text-main)] underline shrink-0 cursor-pointer"
               >
-                ধরণ পরিবর্তন
+                Change Standing
               </button>
             </div>
 
-            {/* Manual Subject & Referred Subject Input Form */}
-            <form onSubmit={handleAddCustomSubject} className="p-3.5 rounded-xl border border-[var(--surface-border)] bg-[var(--bg-base)] space-y-3">
-              <label htmlFor={newSubInputId} className="block text-xs font-semibold text-[var(--text-muted)]">
-                হাতে লিখে বিষয় যুক্ত করুন (Add Custom or Referred Subject)
+            {/* LIVE BTEB CATALOG SEARCH ENGINE (Especially for Irregular & Referred) */}
+            <div className="p-3.5 rounded-xl border border-[var(--surface-border)] bg-[var(--bg-base)] space-y-2.5">
+              <label htmlFor={searchInputId} className="block text-xs font-semibold text-[var(--text-muted)]">
+                Search BTEB Master Catalog by 5-Digit Code or Subject Name
               </label>
-              <div className="flex flex-col sm:flex-row gap-2">
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--text-muted)]" />
                 <input
-                  id={newSubInputId}
+                  id={searchInputId}
                   type="text"
-                  value={newSubjectInput}
-                  onChange={(e) => setNewSubjectInput(e.target.value)}
-                  placeholder="যেমন: Math 2 (Referred), Microprocessor, Surveying..."
-                  className="flex-1 px-3 py-2 rounded-lg border border-[var(--surface-border)] bg-[var(--surface-card)] text-xs sm:text-sm text-[var(--text-main)] focus:ring-1 focus:ring-blue-500"
+                  value={catalogSearchQuery}
+                  onChange={(e) => handleCatalogSearch(e.target.value)}
+                  placeholder="Search by code (e.g., 25921, 28541) or name (Math, Java, Drawing)..."
+                  className="w-full pl-9 pr-3 py-2 rounded-lg border border-[var(--surface-border)] bg-[var(--surface-card)] text-xs sm:text-sm text-[var(--text-main)] focus:ring-1 focus:ring-blue-500"
                 />
-                <button
-                  type="submit"
-                  className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>যুক্ত করুন</span>
-                </button>
               </div>
 
               {/* Referred Tag Checkbox */}
-              <label className="flex items-center gap-2 cursor-pointer select-none text-xs text-[var(--text-muted)]">
+              <label className="flex items-center gap-2 cursor-pointer select-none text-xs text-[var(--text-muted)] pt-0.5">
                 <input
                   type="checkbox"
                   checked={isReferredCheckbox}
                   onChange={(e) => setIsReferredCheckbox(e.target.checked)}
-                  className="rounded border-[var(--surface-border)] text-rose-500 focus:ring-rose-500 w-3.5 h-3.5"
+                  className="rounded border-[var(--surface-border)] text-rose-500 focus:ring-rose-500 w-3.5 h-3.5 cursor-pointer"
                 />
                 <span className="flex items-center gap-1">
                   <AlertTriangle className="w-3.5 h-3.5 text-rose-400" />
-                  <span>এটি আমার রেফার্ড সাবজেক্ট (Mark as Referred Subject)</span>
+                  <span>Mark newly added subject as Referred Subject</span>
                 </span>
               </label>
+
+              {/* Live Search Results Dropdown */}
+              {searchResults.length > 0 && (
+                <div className="max-h-48 overflow-y-auto space-y-1.5 border border-[var(--surface-border)] rounded-lg p-2 bg-[var(--surface-card)] shadow-lg">
+                  <p className="text-[10px] text-[var(--text-muted)] font-semibold uppercase px-1">
+                    Found {searchResults.length} Matching BTEB Courses (Click to add):
+                  </p>
+                  {searchResults.map((item) => (
+                    <button
+                      type="button"
+                      key={`${item.code}-${item.departmentId}-${item.semester}`}
+                      onClick={() => handleSelectCatalogSubject(item)}
+                      className="w-full text-left p-2 rounded-md hover:bg-[var(--bg-base)] flex items-center justify-between gap-2 border border-transparent hover:border-[var(--surface-border)] transition-all cursor-pointer text-xs"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="text-base">{item.icon || '📖'}</span>
+                        <div className="min-w-0 truncate">
+                          <span className="font-semibold text-[var(--text-main)] mr-1.5">{item.name}</span>
+                          <span className="text-[10px] font-mono text-emerald-400 bg-emerald-500/10 px-1 py-0.2 rounded">
+                            {item.code}
+                          </span>
+                        </div>
+                      </div>
+                      <span className="text-[10px] text-[var(--text-muted)] shrink-0">
+                        {item.departmentName} • {item.semester}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Manual Subject Input Form */}
+            <form onSubmit={handleAddCustomSubject} className="p-3 rounded-xl border border-[var(--surface-border)]/70 bg-[var(--bg-base)]/50 space-y-2">
+              <label htmlFor={manualSubInputId} className="block text-[11px] font-medium text-[var(--text-muted)]">
+                Or Type a Custom Subject Title Manually:
+              </label>
+              <div className="flex gap-2">
+                <input
+                  id={manualSubInputId}
+                  type="text"
+                  value={customSubjectInput}
+                  onChange={(e) => setCustomSubjectInput(e.target.value)}
+                  placeholder="e.g., Microprocessor Lab, Advanced Surveying..."
+                  className="flex-1 px-3 py-1.5 rounded-lg border border-[var(--surface-border)] bg-[var(--surface-card)] text-xs text-[var(--text-main)]"
+                />
+                <button
+                  type="submit"
+                  className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs flex items-center gap-1 cursor-pointer shrink-0"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add</span>
+                </button>
+              </div>
             </form>
 
             {/* Subject Count & Badge Summary */}
             <div className="flex items-center justify-between text-xs text-[var(--text-muted)] px-1">
-              <span>মোট নির্বাচিত বিষয়: <strong className="text-[var(--text-main)]">{subjectsList.length}</strong> টি</span>
-              <span className="text-[11px]">ক্রস (✕) চিহ্নে ক্লিক করে বাদ দেওয়া যাবে</span>
+              <span>Selected Subjects: <strong className="text-[var(--text-main)]">{subjectsList.length}</strong></span>
+              <span className="text-[11px]">Click trash icon to remove any subject</span>
             </div>
 
             {/* Selected Subjects List (Scrollable Cards) */}
-            <div className="max-h-56 overflow-y-auto space-y-2 pr-1">
+            <div className="max-h-52 overflow-y-auto space-y-2 pr-1">
               {subjectsList.map((sub) => (
                 <div
                   key={sub.id}
@@ -546,7 +686,7 @@ export default function AcademicOnboardingModal({ isOpen, onClose }) {
                         </span>
                         {sub.isReferred && (
                           <span className="px-1.5 py-0.2 rounded bg-rose-500/20 text-rose-400 border border-rose-500/30 text-[10px] font-bold">
-                            ⚠️ রেফার্ড (Referred)
+                            ⚠️ Referred
                           </span>
                         )}
                       </div>
@@ -560,7 +700,7 @@ export default function AcademicOnboardingModal({ isOpen, onClose }) {
                     type="button"
                     onClick={() => handleRemoveSubject(sub.id)}
                     className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer shrink-0"
-                    title="রিমুভ করুন"
+                    title="Remove subject"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -573,23 +713,132 @@ export default function AcademicOnboardingModal({ isOpen, onClose }) {
               <button
                 type="button"
                 onClick={() => setStage('profile')}
-                className="w-full sm:w-auto px-4 py-2 rounded-xl border border-[var(--surface-border)] text-xs text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
+                className="w-full sm:w-auto px-4 py-2 rounded-xl border border-[var(--surface-border)] text-xs text-[var(--text-muted)] hover:text-[var(--text-main)] flex items-center justify-center gap-1 cursor-pointer"
               >
-                ← তথ্য পরিবর্তন করুন
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Previous Step</span>
               </button>
               <button
                 type="button"
-                onClick={handleStartSynthesis}
-                className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-black font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20 transition-all cursor-pointer"
+                onClick={() => setStage('skills')}
+                className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md cursor-pointer"
               >
-                <Sparkles className="w-4 h-4" />
-                <span>রুটিন তৈরি করুন ও ড্যাশবোর্ডে প্রবেশ করুন</span>
+                <span>Continue: Optional Skills</span>
+                <ArrowRight className="w-4 h-4" />
               </button>
             </div>
           </div>
         )}
 
-        {/* STAGE 3: ANIMATED ROUTINE SYNTHESIS LOADING SCREEN ("হালকা একটা লোডিং স্ক্রিন") */}
+        {/* ============================================================ */}
+        {/* STAGE 3: OPTIONAL PRACTICAL SKILLS SELECTION                 */}
+        {/* ============================================================ */}
+        {stage === 'skills' && (
+          <div className="p-5 sm:p-7 space-y-5">
+            <div className="flex items-center justify-between">
+              <div>
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-purple-500/10 border border-purple-500/20 text-purple-400 text-xs font-semibold">
+                  <Code2 className="w-3.5 h-3.5" />
+                  <span>Step 3 of 3: Optional Skills Integration</span>
+                </div>
+                <h2 className="text-lg sm:text-xl font-bold text-[var(--text-main)] mt-1.5">
+                  Choose Industry Skills (Optional)
+                </h2>
+                <p className="text-xs text-[var(--text-muted)]">
+                  Select practical skill tracks you want to integrate into your daily self-study schedule. You can skip this step or pick multiple tracks.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setStage('subjects')}
+                className="text-xs text-[var(--text-muted)] hover:text-[var(--text-main)] flex items-center gap-1 cursor-pointer"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Back</span>
+              </button>
+            </div>
+
+            {/* Optional Skills Grid */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-72 overflow-y-auto pr-1">
+              {BTEB_OPTIONAL_SKILLS.map((skill) => {
+                const isSelected = selectedSkills.some((s) => s.id === skill.id);
+                return (
+                  <button
+                    type="button"
+                    key={skill.id}
+                    onClick={() => handleToggleSkill(skill)}
+                    className={`text-left p-3 rounded-xl border transition-all cursor-pointer flex items-start gap-2.5 ${
+                      isSelected
+                        ? 'border-purple-500 bg-purple-500/10 ring-1 ring-purple-500/30'
+                        : 'border-[var(--surface-border)] bg-[var(--bg-base)] hover:border-[var(--text-muted)]/50'
+                    }`}
+                  >
+                    <span className="text-lg shrink-0 mt-0.5">{skill.icon}</span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="font-semibold text-xs text-[var(--text-main)] truncate">
+                          {skill.name}
+                        </span>
+                        <span
+                          className={`w-4 h-4 rounded-md border flex items-center justify-center shrink-0 ${
+                            isSelected ? 'border-purple-500 bg-purple-500 text-white' : 'border-[var(--surface-border)]'
+                          }`}
+                        >
+                          {isSelected && <CheckCircle2 className="w-3 h-3 text-white" />}
+                        </span>
+                      </div>
+                      <span className="text-[10px] font-mono text-purple-400 bg-purple-500/10 px-1 py-0.2 rounded mt-0.5 inline-block">
+                        {skill.code}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Skills selection counter summary */}
+            <div className="flex items-center justify-between text-xs text-[var(--text-muted)] px-1">
+              <span>
+                Selected Skills: <strong className="text-purple-400">{selectedSkills.length}</strong> (Optional)
+              </span>
+              {selectedSkills.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedSkills([])}
+                  className="text-[11px] text-[var(--text-muted)] hover:text-rose-400 underline cursor-pointer"
+                >
+                  Clear all skills
+                </button>
+              )}
+            </div>
+
+            {/* Bottom Actions */}
+            <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-3">
+              <button
+                type="button"
+                onClick={() => setStage('subjects')}
+                className="w-full sm:w-auto px-4 py-2 rounded-xl border border-[var(--surface-border)] text-xs text-[var(--text-muted)] hover:text-[var(--text-main)] flex items-center justify-center gap-1 cursor-pointer"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Back to Subjects</span>
+              </button>
+              <div className="flex items-center gap-2 w-full sm:w-auto">
+                <button
+                  type="button"
+                  onClick={handleStartSynthesis}
+                  className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-black font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20 transition-all cursor-pointer"
+                >
+                  <Sparkles className="w-4 h-4" />
+                  <span>Generate Routine & Launch</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ============================================================ */}
+        {/* STAGE 4: ANIMATED SMART ROUTINE SYNTHESIS SCREEN             */}
+        {/* ============================================================ */}
         {stage === 'loading' && (
           <div className="p-8 sm:p-12 text-center space-y-6 flex flex-col items-center justify-center">
             {/* Spinning Radar Orbit Animation */}
@@ -603,10 +852,10 @@ export default function AcademicOnboardingModal({ isOpen, onClose }) {
 
             <div className="space-y-2 max-w-sm">
               <h3 className="text-lg sm:text-xl font-bold text-[var(--text-main)]">
-                স্মার্ট রুটিন তৈরি হচ্ছে...
+                Synthesizing Smart Academic Routine...
               </h3>
               <p className="text-xs text-[var(--text-muted)]">
-                আপনার ডিপার্টমেন্ট ও শিফট অনুযায়ী সম্পূর্ণ ব্যালেন্সড ও কনফ্লিক্ট-ফ্রি শিডিউল সাজানো হচ্ছে।
+                Structuring an optimized, conflict-free timetable tailored to your department, shift hours, and skill tracks.
               </p>
             </div>
 
@@ -622,19 +871,23 @@ export default function AcademicOnboardingModal({ isOpen, onClose }) {
             <div className="space-y-2 text-left w-full max-w-sm text-xs">
               <div className={`flex items-center gap-2 ${loadingStep >= 1 ? 'text-emerald-400 font-semibold' : 'text-[var(--text-muted)]'}`}>
                 {loadingStep > 1 ? <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" /> : <div className="w-2 h-2 rounded-full bg-emerald-400 animate-ping ml-1 mr-1" />}
-                <span>পলিটেকনিক কারিকুলাম ও শিফট বিশ্লেষণ সম্পন্ন</span>
+                <span>BTEB Probidhan-2022 curriculum and standards analyzed</span>
               </div>
               <div className={`flex items-center gap-2 ${loadingStep >= 2 ? 'text-emerald-400 font-semibold' : 'text-[var(--text-muted)]'}`}>
                 {loadingStep > 2 ? <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" /> : <div className="w-2 h-2 rounded-full bg-blue-400 animate-ping ml-1 mr-1" />}
-                <span>{subjectsList.length} টি থিওরি, প্র্যাক্টিক্যাল ও রেফার্ড বিষয় সমন্বয় করা হয়েছে</span>
+                <span>{subjectsList.length} academic and laboratory courses synchronized</span>
               </div>
               <div className={`flex items-center gap-2 ${loadingStep >= 3 ? 'text-emerald-400 font-semibold' : 'text-[var(--text-muted)]'}`}>
                 {loadingStep > 3 ? <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" /> : <div className="w-2 h-2 rounded-full bg-indigo-400 animate-ping ml-1 mr-1" />}
-                <span>{shift === 'morning' ? '১ম শিফট (সকাল ৮:০০ - ১:১৫)' : '২য় শিফট (দুপুর ১:৩০ - ৬:০০)'} শিডিউল ম্যাপিং সম্পন্ন</span>
+                <span>{shift === 'morning' ? '1st Shift (08:00 AM – 01:15 PM)' : '2nd Shift (01:30 PM – 06:00 PM)'} class periods mapped</span>
               </div>
               <div className={`flex items-center gap-2 ${loadingStep >= 4 ? 'text-emerald-400 font-semibold' : 'text-[var(--text-muted)]'}`}>
-                {loadingStep >= 4 ? <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" /> : <div className="w-2 h-2 rounded-full bg-teal-400 ml-1 mr-1" />}
-                <span>ফায়ারবেস ক্লাউড ডাটাবেসে প্রোফাইল সংরক্ষিত হচ্ছে</span>
+                {loadingStep > 4 ? <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" /> : <div className="w-2 h-2 rounded-full bg-purple-400 animate-ping ml-1 mr-1" />}
+                <span>{selectedSkills.length} optional practical skill tracks scheduled into self-study rhythm</span>
+              </div>
+              <div className={`flex items-center gap-2 ${loadingStep >= 5 ? 'text-emerald-400 font-semibold' : 'text-[var(--text-muted)]'}`}>
+                {loadingStep >= 5 ? <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" /> : <div className="w-2 h-2 rounded-full bg-teal-400 ml-1 mr-1" />}
+                <span>Student profile and timetable saved to Firebase Cloud</span>
               </div>
             </div>
           </div>
