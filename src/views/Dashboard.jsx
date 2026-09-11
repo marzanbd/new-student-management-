@@ -23,6 +23,8 @@ export default function Dashboard({ setTab, onOpenPomodoro }) {
     toggleTaskStatus,
     todayFocusMinutes,
     profile,
+    currentUser,
+    setIsOnboardingActive,
     DAYS_OF_WEEK
   } = useRoutine();
 
@@ -114,6 +116,42 @@ export default function Dashboard({ setTab, onOpenPomodoro }) {
 
   return (
     <div className="space-y-6">
+      {/* 0. Student Academic Identity Bar */}
+      <section className="clean-card p-4 sm:p-5 border-[var(--surface-border)] bg-gradient-to-r from-[var(--surface-card)] via-[var(--surface-card)] to-emerald-500/5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h1 className="text-lg sm:text-xl font-bold text-[var(--text-main)]">
+                {currentUser?.name || profile?.name || 'Polytechnic Student'}
+              </h1>
+              <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold border ${
+                profile?.shift === 'morning'
+                  ? 'bg-amber-500/10 text-amber-400 border-amber-500/20'
+                  : 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20'
+              }`}>
+                {profile?.shift === 'morning' ? '🌅 ১ম শিফট (০৮:০০ – ০১:১৫)' : '☀️ ২য় শিফট (০১:৩০ – ০৬:০০)'}
+              </span>
+            </div>
+            <p className="text-xs text-[var(--text-muted)] flex items-center gap-2 flex-wrap">
+              <span className="font-semibold text-[var(--text-main)]">{profile?.polytechnic || 'Polytechnic Institute'}</span>
+              <span>•</span>
+              <span>{profile?.department || 'Computer Science & Technology (CST)'}</span>
+              <span>•</span>
+              <span className="font-medium text-emerald-400">{profile?.semester || '4th Semester'}</span>
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              onClick={() => setIsOnboardingActive(true)}
+              className="px-3 py-1.5 rounded-lg border border-[var(--surface-border)] text-xs text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[var(--text-muted)] transition-all cursor-pointer"
+            >
+              ⚙️ শিফট বা বিষয় পরিবর্তন
+            </button>
+          </div>
+        </div>
+      </section>
+
       {/* 1. Hero Spotlight: Active Focus Session */}
       <section className="clean-card p-5 sm:p-6 border-[var(--surface-border-strong)]">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
@@ -232,7 +270,7 @@ export default function Dashboard({ setTab, onOpenPomodoro }) {
                 Today's Schedule
               </h3>
               <p className="text-xs text-[var(--text-muted)]">
-                {todayInfo?.name} • CST 4th Semester Time Allocation
+                {todayInfo?.name} • {profile?.department || 'Polytechnic Technology'} ({profile?.semester || 'Semester'})
               </p>
             </div>
 
@@ -421,10 +459,17 @@ export default function Dashboard({ setTab, onOpenPomodoro }) {
                   key={sub.id}
                   className="p-2.5 rounded-lg border border-[var(--surface-border)] bg-[var(--bg-base)] text-xs"
                 >
-                  <div className="pill-code mb-1">
-                    {sub.code}
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="pill-code">
+                      {sub.code}
+                    </span>
+                    {sub.isReferred && (
+                      <span className="text-[9px] px-1 py-0.2 rounded bg-rose-500/20 text-rose-400 font-bold border border-rose-500/30">
+                        রেফার্ড
+                      </span>
+                    )}
                   </div>
-                  <div className="font-semibold text-[var(--text-main)] truncate text-[11px]">
+                  <div className="font-semibold text-[var(--text-main)] truncate text-[11px]" title={sub.name}>
                     {sub.name}
                   </div>
                 </div>

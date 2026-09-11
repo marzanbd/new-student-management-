@@ -13,11 +13,21 @@ import AuthPage from './views/AuthPage';
 import AuthModal from './components/AuthModal';
 import PomodoroModal from './components/PomodoroModal';
 import SmartRoutineGeneratorModal from './components/SmartRoutineGeneratorModal';
+import AcademicOnboardingModal from './components/AcademicOnboardingModal';
 import ToastContainer from './components/ToastContainer';
 import ErrorBoundary from './components/ErrorBoundary';
 
 function MainRouter() {
-  const { viewMode, switchViewMode, isGeneratorOpen, setIsGeneratorOpen, currentUser, profile } = useRoutine();
+  const {
+    viewMode,
+    switchViewMode,
+    isGeneratorOpen,
+    setIsGeneratorOpen,
+    isOnboardingActive,
+    setIsOnboardingActive,
+    currentUser,
+    profile
+  } = useRoutine();
   const [currentTab, setCurrentTab] = useState('dashboard');
   const [isPomodoroOpen, setIsPomodoroOpen] = useState(false);
   const [selectedPomodoroTask, setSelectedPomodoroTask] = useState(null);
@@ -130,6 +140,13 @@ function MainRouter() {
         key={`${currentUser?.id || 'guest'}-${profile?.department}-${profile?.shift}-${isGeneratorOpen}`}
         isOpen={isGeneratorOpen}
         onClose={() => setIsGeneratorOpen(false)}
+      />
+
+      {/* Student Academic Setup Wizard & Routine Synthesis Loading Modal */}
+      <AcademicOnboardingModal
+        key={`onboard-${currentUser?.id || 'guest'}-${isOnboardingActive}`}
+        isOpen={isOnboardingActive}
+        onClose={() => setIsOnboardingActive(false)}
       />
 
       {/* Floating Notifications */}

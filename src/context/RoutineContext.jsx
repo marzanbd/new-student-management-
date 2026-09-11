@@ -27,6 +27,7 @@ import {
   onAuthStateChanged,
   updateProfile as updateFirebaseProfile
 } from 'firebase/auth';
+import { generateSmartRoutine } from '../utils/routineGenerator';
 
 export function RoutineProvider({ children }) {
   // Theme: dark / light
@@ -37,6 +38,10 @@ export function RoutineProvider({ children }) {
       return 'dark';
     }
   });
+
+  // Onboarding Setup Modal for new or unconfigured students
+  const [isOnboardingActive, setIsOnboardingActive] = useState(false);
+
 
   // Current View: 'landing' (public homepage), 'auth' (dedicated login/signup page), or 'app' (workstation dashboard)
   const [viewMode, setViewMode] = useState(() => {
@@ -315,15 +320,25 @@ export function RoutineProvider({ children }) {
             }
           }
 
+          const hasOnboarded = Boolean(
+            cloudData?.profile?.hasCompletedOnboarding ||
+            (cloudData?.profile?.department && cloudData?.subjects && cloudData.subjects.length > 0)
+          );
+
           const activeUser = {
             id: fbUser.uid,
             name: fbUser.displayName || cloudData?.profile?.name || fbUser.email?.split('@')[0],
             email: fbUser.email,
             avatar: fbUser.photoURL || null,
-            isFirebaseUser: true
+            isFirebaseUser: true,
+            hasCompletedOnboarding: hasOnboarded
           };
           setCurrentUser(activeUser);
           localStorage.setItem('poly_current_user', JSON.stringify(activeUser));
+
+          if (!hasOnboarded) {
+            setIsOnboardingActive(true);
+          }
         }
       });
       return () => unsubscribe();
@@ -501,9 +516,14 @@ export function RoutineProvider({ children }) {
         const fbUser = result.user;
         const cloudData = await fetchUserDataFromCloud(fbUser.uid);
 
+        const hasSavedOnboarding = Boolean(
+          cloudData?.profile?.hasCompletedOnboarding ||
+          (cloudData?.profile?.department && cloudData?.subjects && cloudData.subjects.length > 0)
+        );
+
         const googleUser = {
           id: fbUser.uid,
-          name: fbUser.displayName || 'Polytechnic Student',
+          name: fbUser.displayName || cloudData?.profile?.name || 'Polytechnic Student',
           email: fbUser.email,
           department: cloudData?.profile?.department || profile.department,
           semester: cloudData?.profile?.semester || profile.semester,
@@ -512,7 +532,8 @@ export function RoutineProvider({ children }) {
           targetGpa: cloudData?.profile?.targetGpa || '3.90',
           avatar: fbUser.photoURL || null,
           isGoogle: true,
-          isFirebaseUser: true
+          isFirebaseUser: true,
+          hasCompletedOnboarding: hasSavedOnboarding
         };
 
         if (cloudData?.subjects) setSubjects(cloudData.subjects);
@@ -521,7 +542,14 @@ export function RoutineProvider({ children }) {
 
         setCurrentUser(googleUser);
         localStorage.setItem('poly_current_user', JSON.stringify(googleUser));
-        showToast(`Google একাউন্ট দিয়ে সাইন ইন সফল! স্বাগতম, ${googleUser.name}!`, 'success');
+
+        if (!hasSavedOnboarding) {
+          setIsOnboardingActive(true);
+          showToast(`স্বাগতম, ${googleUser.name}! অনুগ্রহ করে আপনার পলিটেকনিক ও বিষয়সমূহ নির্ধারণ করুন।`, 'info');
+        } else {
+          showToast(`Google একাউন্ট দিয়ে সাইন ইন সফল! স্বাগতম, ${googleUser.name}!`, 'success');
+        }
+
         switchViewMode('app');
         return true;
       } catch (err) {
@@ -813,6 +841,60 @@ export function RoutineProvider({ children }) {
     });
   }, [profile, currentUser, triggerCloudSync]);
 
+  // Complete Academic Onboarding & Synthesize Custom Routine
+  const completeOnboarding = useCallback(async ({ name, polytechnic, department, departmentId, semester, shift, subjects: customSubjects }) => {
+    // 1. Synthesize weekly routine customized to shift & subjects
+    const synthesized = generateSmartRoutine({
+      shift: shift || 'morning',
+      subjects: customSubjects || [],
+      collegeDays: ['sat', 'sun', 'mon', 'tue', 'wed', 'thu']
+    });
+
+    const finalSubjects = synthesized.subjects;
+    const finalRoutine = synthesized.weeklyRoutine;
+
+    const updatedProfile = {
+      ...profile,
+      name: name || profile.name,
+      polytechnic: polytechnic || profile.polytechnic,
+      department: department || profile.department,
+      departmentId: departmentId || 'cst',
+      semester: semester || profile.semester,
+      shift: shift || profile.shift,
+      hasCompletedOnboarding: true
+    };
+
+    setSubjects(finalSubjects);
+    setWeeklyRoutine(finalRoutine);
+    setProfile(updatedProfile);
+
+    localStorage.setItem('cached_subjects', JSON.stringify(finalSubjects));
+    localStorage.setItem('cached_routine', JSON.stringify(finalRoutine));
+    localStorage.setItem('student_profile', JSON.stringify(updatedProfile));
+
+    const updatedUser = currentUser
+      ? { ...currentUser, ...updatedProfile, hasCompletedOnboarding: true }
+      : { id: `usr-${Date.now()}`, ...updatedProfile, hasCompletedOnboarding: true };
+
+    setCurrentUser(updatedUser);
+    localStorage.setItem('poly_current_user', JSON.stringify(updatedUser));
+
+    // Save directly to Cloud Firestore
+    const uid = auth?.currentUser?.uid || (updatedUser?.isFirebaseUser ? updatedUser.id : null);
+    if (uid) {
+      await syncUserDataToCloud(uid, {
+        profile: updatedProfile,
+        subjects: finalSubjects,
+        weeklyRoutine: finalRoutine
+      });
+    }
+
+    setIsOnboardingActive(false);
+    showToast(`স্বাগতম ${updatedProfile.name}! আপনার রুটিন ও ড্যাশবোর্ড তৈরি সম্পন্ন।`, 'success');
+    switchViewMode('app');
+  }, [profile, currentUser, showToast, switchViewMode]);
+
+
   // Tasks Management
   const addTask = (taskData) => {
     const newTask = {
@@ -956,6 +1038,9 @@ export function RoutineProvider({ children }) {
         resetToDefaultRoutine,
         resetToCreatorBaseline,
         applyGeneratedRoutine,
+        completeOnboarding,
+        isOnboardingActive,
+        setIsOnboardingActive,
         isGeneratorOpen,
         setIsGeneratorOpen,
         tasks,

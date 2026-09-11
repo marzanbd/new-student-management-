@@ -12,6 +12,7 @@ export default function SubjectsManager() {
   const [code, setCode] = useState('');
   const [color, setColor] = useState('#ffffff');
   const [icon, setIcon] = useState('📖');
+  const [isReferred, setIsReferred] = useState(false);
 
   const handleOpenAdd = () => {
     setEditingId(null);
@@ -19,6 +20,7 @@ export default function SubjectsManager() {
     setCode('');
     setColor('#ffffff');
     setIcon('📖');
+    setIsReferred(false);
     setIsModalOpen(true);
   };
 
@@ -28,6 +30,7 @@ export default function SubjectsManager() {
     setCode(sub.code);
     setColor(sub.color || '#ffffff');
     setIcon(sub.icon || '📖');
+    setIsReferred(Boolean(sub.isReferred));
     setIsModalOpen(true);
   };
 
@@ -35,10 +38,18 @@ export default function SubjectsManager() {
     e.preventDefault();
     if (!name.trim()) return;
 
+    const payload = {
+      name: name.trim(),
+      code: code.trim() || name.trim().slice(0, 4).toUpperCase(),
+      color,
+      icon,
+      isReferred
+    };
+
     if (editingId) {
-      updateSubject(editingId, { name: name.trim(), code: code.trim(), color, icon });
+      updateSubject(editingId, payload);
     } else {
-      addSubject({ name: name.trim(), code: code.trim(), color, icon });
+      addSubject(payload);
     }
     setIsModalOpen(false);
   };
@@ -90,9 +101,16 @@ export default function SubjectsManager() {
             >
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="pill-code text-xs px-2 py-0.5">
-                    {sub.code}
-                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="pill-code text-xs px-2 py-0.5">
+                      {sub.code}
+                    </span>
+                    {sub.isReferred && (
+                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-400 font-bold border border-rose-500/30">
+                        ⚠️ রেফার্ড
+                      </span>
+                    )}
+                  </div>
 
                   <div className="flex items-center gap-1">
                     <button
@@ -166,6 +184,18 @@ export default function SubjectsManager() {
                   onChange={(e) => setCode(e.target.value)}
                   className="input-minimal w-full font-mono"
                 />
+              </div>
+
+              <div>
+                <label className="flex items-center gap-2 cursor-pointer select-none text-xs text-[var(--text-muted)]">
+                  <input
+                    type="checkbox"
+                    checked={isReferred}
+                    onChange={(e) => setIsReferred(e.target.checked)}
+                    className="rounded border-[var(--surface-border)] text-rose-500 focus:ring-rose-500 w-3.5 h-3.5"
+                  />
+                  <span>⚠️ Mark as Referred Subject (রেফার্ড বিষয়)</span>
+                </label>
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--surface-border)]">
