@@ -1,14 +1,46 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRoutine } from '../context/useRoutine';
-import { Sun, Moon, Clock, Settings, BookOpen } from 'lucide-react';
+import {
+  Sun,
+  Moon,
+  Clock,
+  Settings,
+  BookOpen,
+  LogOut,
+  Home,
+  ChevronDown
+} from 'lucide-react';
 
 export default function Header({ onOpenSettings }) {
-  const { theme, setTheme, profile, weeklyRoutine, DAYS_OF_WEEK } = useRoutine();
+  const {
+    theme,
+    setTheme,
+    profile,
+    currentUser,
+    logout,
+    switchViewMode,
+    weeklyRoutine,
+    DAYS_OF_WEEK
+  } = useRoutine();
+
   const [currentTime, setCurrentTime] = useState(new Date());
+  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const dropdownRef = useRef(null);
 
   useEffect(() => {
     const timer = setInterval(() => setCurrentTime(new Date()), 1000);
     return () => clearInterval(timer);
+  }, []);
+
+  // Close dropdown on outside click
+  useEffect(() => {
+    function handleClickOutside(event) {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
+        setIsDropdownOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
   // Format time (e.g. 02:45:10 PM)
@@ -50,22 +82,26 @@ export default function Header({ onOpenSettings }) {
     }
   });
 
+  const displayName = currentUser?.name || profile.name || 'Polytechnic Student';
+  const displayEmail = currentUser?.email || 'student@polyroutine.com';
+  const initial = displayName.charAt(0).toUpperCase();
+
   return (
-    <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-6 mb-6 border-b border-[var(--surface-border)]">
+    <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-6 mb-6 border-b border-[var(--surface-border)] relative">
       <div>
-        <div className="flex items-center gap-2 mb-1.5">
+        <div className="flex items-center gap-2 mb-1.5 flex-wrap">
           <span className="badge-minimal">
-            <BookOpen size={12} /> {profile.department || 'CST'} • {profile.semester || '4th Semester'}
+            <BookOpen size={12} /> {profile.department || 'CST'} • {profile.semester || '4th Sem'}
           </span>
           <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-white/10 text-white border border-white/10">
             {todayInfo?.name}
           </span>
         </div>
         <h1 className="text-2xl font-bold tracking-tight text-[var(--text-main)]">
-          {profile.name || 'Student Workstation'}
+          {displayName}
         </h1>
         <p className="text-xs text-[var(--text-muted)] mt-0.5">
-          {dateStr} • Target GPA: {profile.targetGpa || '3.80'}
+          {dateStr} • Target GPA: {profile.targetGpa || '3.85'}
         </p>
       </div>
 
@@ -94,15 +130,73 @@ export default function Header({ onOpenSettings }) {
           {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
         </button>
 
-        {/* Settings & Profile Trigger */}
-        <button
-          onClick={onOpenSettings}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--surface-border)] bg-[var(--surface-card)] hover:border-[var(--surface-border-strong)] text-[var(--text-main)] text-xs font-medium transition-all cursor-pointer"
-          title="Open Settings & Backup"
-        >
-          <Settings size={14} className="text-[var(--text-muted)]" />
-          <span className="hidden sm:inline">Settings</span>
-        </button>
+        {/* Account / Profile Dropdown Menu */}
+        <div className="relative" ref={dropdownRef}>
+          <button
+            onClick={() => setIsDropdownOpen(!isDropdownOpen)}
+            className="flex items-center gap-2 p-1.5 pr-2.5 rounded-xl border border-[var(--surface-border)] bg-[var(--surface-card)] hover:border-white/30 transition-all cursor-pointer"
+          >
+            <div className="w-6 h-6 rounded-lg bg-white text-black font-bold text-xs flex items-center justify-center">
+              {initial}
+            </div>
+            <span className="text-xs font-semibold text-[var(--text-main)] hidden md:inline truncate max-w-[100px]">
+              {displayName.split(' ')[0]}
+            </span>
+            <ChevronDown size={13} className="text-[var(--text-muted)]" />
+          </button>
+
+          {/* Dropdown Popup */}
+          {isDropdownOpen && (
+            <div className="absolute right-0 top-full mt-2 w-64 rounded-xl border border-[var(--surface-border-strong)] bg-[var(--surface-card)] shadow-2xl p-3 z-50 space-y-2 animate-in fade-in-50 duration-150">
+              <div className="border-b border-[var(--surface-border)] pb-2 px-1">
+                <div className="font-semibold text-xs text-[var(--text-main)] truncate">
+                  {displayName}
+                </div>
+                <div className="text-[11px] text-[var(--text-muted)] truncate font-mono">
+                  {displayEmail}
+                </div>
+                <div className="text-[10px] text-[var(--text-subtle)] mt-1">
+                  {profile.department}
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <button
+                  onClick={() => {
+                    setIsDropdownOpen(false);
+                    onOpenSettings?.();
+                  }}
+                  className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs text-[var(--text-muted)] hover:text-white hover:bg-white/10 transition-colors text-left cursor-pointer"
+                >
+                  <Settings size={14} />
+                  <span>Account & Settings</span>
+                </button>
+
+                <button
+                  onClick={() => {
+                    setIsDropdownOpen(false);
+                    switchViewMode('landing');
+                  }}
+                  className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs text-[var(--text-muted)] hover:text-white hover:bg-white/10 transition-colors text-left cursor-pointer"
+                >
+                  <Home size={14} />
+                  <span>Public Landing Page</span>
+                </button>
+
+                <button
+                  onClick={() => {
+                    setIsDropdownOpen(false);
+                    logout();
+                  }}
+                  className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs text-rose-400 hover:bg-rose-500/10 transition-colors text-left cursor-pointer pt-1 border-t border-[var(--surface-border)]"
+                >
+                  <LogOut size={14} />
+                  <span>Sign Out</span>
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
     </header>
   );

@@ -19,6 +19,38 @@ export function RoutineProvider({ children }) {
     }
   });
 
+  // Current View: 'landing' (public homepage) or 'app' (workstation dashboard)
+  const [viewMode, setViewMode] = useState(() => {
+    try {
+      const saved = localStorage.getItem('poly_view_mode');
+      return saved || 'app'; // Default to app for instant usability, with 1-click home toggle
+    } catch {
+      return 'app';
+    }
+  });
+
+  // Authentication & Current User
+  const [currentUser, setCurrentUser] = useState(() => {
+    try {
+      const saved = localStorage.getItem('poly_current_user');
+      if (saved) return JSON.parse(saved);
+    } catch {
+      localStorage.removeItem('poly_current_user');
+    }
+    // Default Demo Student Account
+    return {
+      id: 'usr-demo-01',
+      name: 'John Smith',
+      email: 'student@polyroutine.com',
+      department: 'Computer Science & Technology (CST)',
+      semester: '4th Semester',
+      polytechnic: 'Dhaka Polytechnic Institute',
+      targetGpa: '3.85',
+      avatar: null,
+      isDemo: true
+    };
+  });
+
   // Active Day in Routine View: 'sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri'
   const [activeDay, setActiveDay] = useState(() => {
     const dayMap = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
@@ -34,10 +66,11 @@ export function RoutineProvider({ children }) {
       localStorage.removeItem('student_profile');
     }
     return {
-      name: 'Polytechnic Student',
+      name: 'John Smith',
       department: 'Computer Science & Technology (CST)',
       semester: '4th Semester',
-      targetGpa: '3.80',
+      polytechnic: 'Dhaka Polytechnic Institute',
+      targetGpa: '3.85',
       dailyGoalMinutes: 300 // 5 hours
     };
   });
@@ -160,11 +193,154 @@ export function RoutineProvider({ children }) {
     localStorage.setItem('routine_theme', theme);
   }, [theme]);
 
+  // Persist ViewMode
+  const switchViewMode = useCallback((mode) => {
+    setViewMode(mode);
+    localStorage.setItem('poly_view_mode', mode);
+  }, []);
+
+  const demoLogin = useCallback(() => {
+    const demoUser = {
+      id: 'usr-demo-01',
+      name: 'John Smith',
+      email: 'student@polyroutine.com',
+      department: 'Computer Science & Technology (CST)',
+      semester: '4th Semester',
+      polytechnic: 'Dhaka Polytechnic Institute',
+      targetGpa: '3.85',
+      avatar: null,
+      isDemo: true
+    };
+    setCurrentUser(demoUser);
+    localStorage.setItem('poly_current_user', JSON.stringify(demoUser));
+    showToast('Logged in as Demo Student', 'success');
+    switchViewMode('app');
+    return true;
+  }, [showToast, switchViewMode]);
+
+  // Auth Operations
+  const login = useCallback((email, password) => {
+    if (!email || !password) {
+      showToast('Please enter both email and password', 'error');
+      return false;
+    }
+    // Check registered accounts in localStorage
+    try {
+      const accounts = JSON.parse(localStorage.getItem('poly_registered_accounts') || '[]');
+      const found = accounts.find((a) => a.email.toLowerCase() === email.toLowerCase().trim());
+      if (found) {
+        if (found.password === password) {
+          const userObj = { ...found };
+          delete userObj.password;
+          setCurrentUser(userObj);
+          localStorage.setItem('poly_current_user', JSON.stringify(userObj));
+          showToast(`Welcome back, ${userObj.name}!`, 'success');
+          switchViewMode('app');
+          return true;
+        } else {
+          showToast('Incorrect password', 'error');
+          return false;
+        }
+      }
+    } catch {
+      // ignore
+    }
+
+    // Default Demo check
+    if (email.toLowerCase().includes('student') || email.toLowerCase().includes('demo')) {
+      return demoLogin();
+    }
+
+    // Allow instant login with custom credentials
+    const ts = Date.now();
+    const newUser = {
+      id: `usr-${ts}`,
+      name: email.split('@')[0],
+      email: email.trim(),
+      department: profile.department,
+      semester: profile.semester,
+      polytechnic: profile.polytechnic,
+      targetGpa: profile.targetGpa,
+      avatar: null
+    };
+    setCurrentUser(newUser);
+    localStorage.setItem('poly_current_user', JSON.stringify(newUser));
+    showToast(`Signed in as ${newUser.name}`, 'success');
+    switchViewMode('app');
+    return true;
+  }, [demoLogin, profile, showToast, switchViewMode]);
+
+  const googleLogin = useCallback(() => {
+    const ts = Date.now();
+    const googleUser = {
+      id: 'usr-google-' + ts,
+      name: 'Google Student',
+      email: 'student.poly@gmail.com',
+      department: profile.department,
+      semester: profile.semester,
+      polytechnic: profile.polytechnic,
+      targetGpa: '3.90',
+      avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80',
+      isGoogle: true
+    };
+    setCurrentUser(googleUser);
+    localStorage.setItem('poly_current_user', JSON.stringify(googleUser));
+    showToast('Signed in via Google account', 'success');
+    switchViewMode('app');
+    return true;
+  }, [profile, showToast, switchViewMode]);
+
+  const signup = useCallback((userData) => {
+    const ts = Date.now();
+    const newUser = {
+      id: `usr-${ts}`,
+      name: userData.name.trim(),
+      email: userData.email.trim(),
+      department: userData.department || 'Computer Science & Technology (CST)',
+      semester: userData.semester || '4th Semester',
+      polytechnic: userData.polytechnic || 'Polytechnic Institute',
+      targetGpa: userData.targetGpa || '3.80',
+      password: userData.password,
+      createdAt: new Date().toISOString()
+    };
+
+    try {
+      const accounts = JSON.parse(localStorage.getItem('poly_registered_accounts') || '[]');
+      accounts.push(newUser);
+      localStorage.setItem('poly_registered_accounts', JSON.stringify(accounts));
+    } catch {
+      // ignore
+    }
+
+    const sessionUser = { ...newUser };
+    delete sessionUser.password;
+    setCurrentUser(sessionUser);
+    setProfile(sessionUser);
+    localStorage.setItem('poly_current_user', JSON.stringify(sessionUser));
+    localStorage.setItem('student_profile', JSON.stringify(sessionUser));
+
+    showToast(`Account created! Welcome, ${newUser.name}!`, 'success');
+    switchViewMode('app');
+    return true;
+  }, [showToast, switchViewMode]);
+
+  const logout = useCallback(() => {
+    setCurrentUser(null);
+    localStorage.removeItem('poly_current_user');
+    showToast('Signed out successfully', 'info');
+    switchViewMode('landing');
+  }, [showToast, switchViewMode]);
+
   // Persist Profile
   const updateProfile = (updatedFields) => {
     const next = { ...profile, ...updatedFields };
     setProfile(next);
     localStorage.setItem('student_profile', JSON.stringify(next));
+    if (currentUser) {
+      const nextUser = { ...currentUser, ...updatedFields };
+      setCurrentUser(nextUser);
+      localStorage.setItem('poly_current_user', JSON.stringify(nextUser));
+    }
     showToast('Profile settings saved', 'success');
   };
 
@@ -174,7 +350,7 @@ export function RoutineProvider({ children }) {
       id: `sub-${Date.now()}`,
       name: newSub.name.trim(),
       code: (newSub.code || 'CST').toUpperCase().trim(),
-      color: newSub.color || '#e2e8f0',
+      color: newSub.color || '#ffffff',
       icon: newSub.icon || '📖'
     };
     const updated = [...subjects, item];
@@ -350,8 +526,9 @@ export function RoutineProvider({ children }) {
   // Export Complete Routine as JSON File
   const exportRoutineBackup = () => {
     const data = {
-      version: '2.0-cst4',
+      version: '2.0-polytechnic',
       exportDate: new Date().toISOString(),
+      currentUser,
       profile,
       subjects,
       weeklyRoutine,
@@ -361,7 +538,7 @@ export function RoutineProvider({ children }) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `PolyRoutine-CST4-Backup-${todayDateStr}.json`;
+    a.download = `PolyRoutine-Backup-${todayDateStr}.json`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -404,6 +581,14 @@ export function RoutineProvider({ children }) {
       value={{
         theme,
         setTheme,
+        viewMode,
+        switchViewMode,
+        currentUser,
+        login,
+        demoLogin,
+        googleLogin,
+        signup,
+        logout,
         activeDay,
         setActiveDay,
         profile,

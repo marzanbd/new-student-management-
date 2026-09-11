@@ -1,6 +1,17 @@
-import { LayoutDashboard, Calendar, CheckSquare, BookOpen, Settings } from 'lucide-react';
+import {
+  LayoutDashboard,
+  Calendar,
+  CheckSquare,
+  BookOpen,
+  Settings,
+  Home,
+  Target
+} from 'lucide-react';
+import { useRoutine } from '../context/useRoutine';
 
 export default function Navigation({ currentTab, setTab }) {
+  const { switchViewMode, todayFocusMinutes } = useRoutine();
+
   const navItems = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { id: 'routine', label: 'Schedule', icon: Calendar },
@@ -11,49 +22,84 @@ export default function Navigation({ currentTab, setTab }) {
 
   return (
     <>
-      {/* Desktop Sidebar */}
-      <aside className="hidden md:flex flex-col w-56 shrink-0 border-r border-[var(--surface-border)] p-4 min-h-screen bg-[var(--bg-base)]">
-        {/* Brand */}
-        <div className="flex items-center gap-2.5 px-3 py-4 mb-6">
-          <div className="w-8 h-8 rounded-lg bg-[var(--accent-primary)] text-[var(--accent-primary-text)] flex items-center justify-center font-bold text-sm tracking-tighter">
-            PR
-          </div>
-          <div>
-            <div className="font-heading font-bold text-sm leading-tight text-[var(--text-main)]">
-              PolyRoutine
+      {/* Desktop Sidebar (Full Height, Fixed & Sticky Pinned Bottom) */}
+      <aside className="hidden md:flex flex-col w-56 shrink-0 border-r border-[var(--surface-border)] p-4 h-screen sticky top-0 bg-[var(--bg-base)] justify-between z-30">
+        <div>
+          {/* Brand Header */}
+          <div className="flex items-center justify-between px-2 py-3 mb-5 border-b border-[var(--surface-border)] pb-4">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-lg bg-[var(--accent-primary)] text-[var(--accent-primary-text)] flex items-center justify-center font-bold text-sm tracking-tighter">
+                PR
+              </div>
+              <div>
+                <div className="font-heading font-bold text-sm leading-tight text-[var(--text-main)]">
+                  PolyRoutine
+                </div>
+                <div className="text-[10px] text-[var(--text-subtle)] font-medium">
+                  CST 4th Semester
+                </div>
+              </div>
             </div>
-            <div className="text-[10px] text-[var(--text-subtle)] font-medium">
-              CST 4th Semester
-            </div>
           </div>
+
+          {/* Navigation Links */}
+          <nav className="space-y-1">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const isActive = currentTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => setTab(item.id)}
+                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-medium transition-all text-left cursor-pointer ${
+                    isActive
+                      ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-text)] font-semibold shadow-sm'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--surface-card)]'
+                  }`}
+                >
+                  <Icon size={16} />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+
+            {/* Quick Home / Landing Page Link */}
+            <button
+              onClick={() => switchViewMode('landing')}
+              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-medium text-[var(--text-subtle)] hover:text-white hover:bg-[var(--surface-card)] transition-all text-left cursor-pointer mt-2"
+              title="Return to Public Landing Page"
+            >
+              <Home size={16} />
+              <span>Landing Page</span>
+            </button>
+          </nav>
         </div>
 
-        {/* Navigation Links */}
-        <nav className="flex-1 space-y-1">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const isActive = currentTab === item.id;
-            return (
-              <button
-                key={item.id}
-                onClick={() => setTab(item.id)}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-medium transition-all text-left cursor-pointer ${
-                  isActive
-                    ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-text)] shadow-sm'
-                    : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--surface-card)]'
-                }`}
-              >
-                <Icon size={16} />
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
-        </nav>
+        {/* Strictly Sticky / Pinned to Bottom Target Card */}
+        <div className="sticky bottom-0 bg-[var(--bg-base)] pt-3 pb-1 border-t border-[var(--surface-border)]">
+          <div className="p-3 rounded-xl border border-[var(--surface-border-strong)] bg-[var(--surface-card)] space-y-2 shadow-sm">
+            <div className="flex items-center justify-between text-xs font-semibold text-[var(--text-main)]">
+              <span className="flex items-center gap-1.5">
+                <Target size={14} className="text-white" />
+                <span>Study Focus Target</span>
+              </span>
+              <span className="font-mono text-[11px] text-[var(--text-muted)]">
+                {Math.round((todayFocusMinutes / 300) * 100)}%
+              </span>
+            </div>
 
-        {/* Footer Target */}
-        <div className="p-3 rounded-lg border border-[var(--surface-border)] bg-[var(--surface-card)] mt-auto text-[11px] text-[var(--text-muted)]">
-          <div className="font-semibold text-[var(--text-main)] mb-0.5">Study Focus Target</div>
-          <div>Daily Goal: 5 Hours / Day</div>
+            <div className="w-full bg-[var(--surface-border)] h-1.5 rounded-full overflow-hidden">
+              <div
+                className="bg-white h-full rounded-full transition-all duration-300"
+                style={{ width: `${Math.min(100, Math.round((todayFocusMinutes / 300) * 100))}%` }}
+              />
+            </div>
+
+            <div className="flex items-center justify-between text-[10px] text-[var(--text-muted)] font-mono">
+              <span>{todayFocusMinutes}m recorded</span>
+              <span>Goal: 5h/day</span>
+            </div>
+          </div>
         </div>
       </aside>
 
@@ -77,6 +123,14 @@ export default function Navigation({ currentTab, setTab }) {
             </button>
           );
         })}
+
+        <button
+          onClick={() => switchViewMode('landing')}
+          className="flex flex-col items-center py-1.5 px-3 rounded-lg text-[10px] font-medium text-[var(--text-subtle)] hover:text-white"
+        >
+          <Home size={18} className="mb-0.5 text-[var(--text-subtle)]" />
+          <span>Home</span>
+        </button>
       </div>
     </>
   );
