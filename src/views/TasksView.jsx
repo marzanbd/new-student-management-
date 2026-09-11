@@ -7,14 +7,18 @@ import {
   CheckCircle2,
   Circle,
   AlertCircle,
-  Calendar
+  Calendar,
+  GripVertical,
+  ChevronUp,
+  ChevronDown
 } from 'lucide-react';
 
 export default function TasksView({ onOpenPomodoroForTask }) {
-  const { tasks, addTask, deleteTask, toggleTaskStatus, subjects } = useRoutine();
+  const { tasks, addTask, deleteTask, toggleTaskStatus, subjects, moveTask, reorderTasks } = useRoutine();
 
   const [activeFilter, setActiveFilter] = useState('pending'); // pending, urgent, completed, all
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [draggedTaskId, setDraggedTaskId] = useState(null);
 
   const [title, setTitle] = useState('');
   const [subjectId, setSubjectId] = useState('');
@@ -30,6 +34,19 @@ export default function TasksView({ onOpenPomodoroForTask }) {
       return true;
     });
   }, [tasks, activeFilter]);
+
+  const handleDropOnTask = (targetTaskId) => {
+    if (!draggedTaskId || draggedTaskId === targetTaskId) return;
+    const fromIdx = tasks.findIndex((t) => t.id === draggedTaskId);
+    const toIdx = tasks.findIndex((t) => t.id === targetTaskId);
+    if (fromIdx !== -1 && toIdx !== -1) {
+      const copy = [...tasks];
+      const [moved] = copy.splice(fromIdx, 1);
+      copy.splice(toIdx, 0, moved);
+      reorderTasks(copy);
+    }
+    setDraggedTaskId(null);
+  };
 
   const handleCreateTask = (e) => {
     e.preventDefault();
@@ -57,7 +74,7 @@ export default function TasksView({ onOpenPomodoroForTask }) {
               Study Task Backlog
             </h2>
             <p className="text-xs text-[var(--text-muted)] mt-0.5">
-              Organize academic assignments, coding lab challenges, and study targets
+              Organize academic assignments, coding lab challenges, and study targets. Drag dots or use arrows to reprioritize.
             </p>
           </div>
 
@@ -100,18 +117,58 @@ export default function TasksView({ onOpenPomodoroForTask }) {
             No tasks found in this view. Click "Create New Task" to add one.
           </div>
         ) : (
-          filteredTasks.map((task) => {
+          filteredTasks.map((task, idx) => {
             const isCompleted = task.status === 'completed';
             const subject = subjects.find((s) => s.id === task.subjectId);
+            const isBeingDragged = draggedTaskId === task.id;
 
             return (
               <div
                 key={task.id}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={() => handleDropOnTask(task.id)}
                 className={`clean-card p-3 sm:p-4 flex items-center justify-between gap-3 transition-all ${
                   isCompleted ? 'opacity-60 bg-[var(--surface-card)]' : ''
-                }`}
+                } ${isBeingDragged ? 'border-dashed border-[var(--accent-primary)] opacity-40' : ''}`}
               >
-                <div className="flex items-center gap-3 min-w-0">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  {/* Grip Dots Handle & Position Controls */}
+                  <div className="flex items-center gap-1 shrink-0">
+                    <div
+                      draggable
+                      onDragStart={(e) => {
+                        e.dataTransfer.setData('text/plain', task.id);
+                        setDraggedTaskId(task.id);
+                      }}
+                      onDragEnd={() => setDraggedTaskId(null)}
+                      className="cursor-grab active:cursor-grabbing p-1 rounded hover:bg-[var(--surface-card-hover)] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors"
+                      title="Drag to rearrange position"
+                    >
+                      <GripVertical size={16} />
+                    </div>
+
+                    <div className="flex flex-col -space-y-1">
+                      <button
+                        type="button"
+                        onClick={() => moveTask(task.id, 'up')}
+                        disabled={idx === 0}
+                        className="p-0.5 rounded text-[var(--text-muted)] hover:text-[var(--text-main)] disabled:opacity-20 cursor-pointer disabled:cursor-not-allowed"
+                        title="Move task up"
+                      >
+                        <ChevronUp size={12} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => moveTask(task.id, 'down')}
+                        disabled={idx === filteredTasks.length - 1}
+                        className="p-0.5 rounded text-[var(--text-muted)] hover:text-[var(--text-main)] disabled:opacity-20 cursor-pointer disabled:cursor-not-allowed"
+                        title="Move task down"
+                      >
+                        <ChevronDown size={12} />
+                      </button>
+                    </div>
+                  </div>
+
                   <button
                     onClick={() => toggleTaskStatus(task.id)}
                     className="text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer shrink-0"

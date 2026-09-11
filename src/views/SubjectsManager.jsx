@@ -1,9 +1,18 @@
 import { useState } from 'react';
 import { useRoutine } from '../context/useRoutine';
-import { Plus, Trash2, Edit2, Clock } from 'lucide-react';
+import { Plus, Trash2, Edit2, Clock, Sparkles, ChevronUp, ChevronDown } from 'lucide-react';
 
 export default function SubjectsManager() {
-  const { subjects, addSubject, updateSubject, deleteSubject, weeklyRoutine, profile } = useRoutine();
+  const {
+    subjects,
+    addSubject,
+    updateSubject,
+    deleteSubject,
+    moveSubject,
+    regenerateRoutineFromSubjects,
+    weeklyRoutine,
+    profile
+  } = useRoutine();
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
@@ -73,11 +82,19 @@ export default function SubjectsManager() {
             {profile?.department || 'Curriculum'} • {profile?.semester || 'Semester'} Subjects
           </h2>
           <p className="text-xs text-[var(--text-muted)] mt-0.5">
-            Manage your academic courses, practical lab codes, and study session allocations
+            Manage your academic courses, adjust subject order, and auto-generate weekly period allocations
           </p>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
+          <button
+            onClick={() => regenerateRoutineFromSubjects(subjects, profile?.shift)}
+            className="btn-primary text-xs py-2 px-3.5 flex items-center gap-2 shadow-xs cursor-pointer"
+            title="Auto-generate complete weekly timetable using all active subjects"
+          >
+            <Sparkles size={14} />
+            <span>Auto-Generate Routine</span>
+          </button>
 
           <button
             onClick={handleOpenAdd}
@@ -91,7 +108,7 @@ export default function SubjectsManager() {
 
       {/* Grid of Subject Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {subjects.map((sub) => {
+        {subjects.map((sub, idx) => {
           const weeklySlots = getSubjectStats(sub.id);
 
           return (
@@ -113,6 +130,24 @@ export default function SubjectsManager() {
                   </div>
 
                   <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => moveSubject(sub.id, 'up')}
+                      disabled={idx === 0}
+                      className="p-1.5 rounded text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--surface-card-hover)] disabled:opacity-20 cursor-pointer disabled:cursor-not-allowed transition-colors"
+                      title="Move subject up"
+                    >
+                      <ChevronUp size={13} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => moveSubject(sub.id, 'down')}
+                      disabled={idx === subjects.length - 1}
+                      className="p-1.5 rounded text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--surface-card-hover)] disabled:opacity-20 cursor-pointer disabled:cursor-not-allowed transition-colors"
+                      title="Move subject down"
+                    >
+                      <ChevronDown size={13} />
+                    </button>
                     <button
                       onClick={() => handleOpenEdit(sub)}
                       className="p-1.5 rounded text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--surface-card-hover)] transition-colors cursor-pointer"

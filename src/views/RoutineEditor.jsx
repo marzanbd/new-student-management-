@@ -20,7 +20,9 @@ export default function RoutineEditor() {
     deleteRoutineSlot,
     applyPresetToDay,
     resetToDefaultRoutine,
+    regenerateRoutineFromSubjects,
     subjects,
+    profile,
     activeDay,
     setActiveDay,
     DAYS_OF_WEEK
@@ -38,11 +40,7 @@ export default function RoutineEditor() {
   // Active day schedule
   const currentSlots = useMemo(() => {
     const raw = weeklyRoutine[activeDay] || [];
-    return [...raw].sort((a, b) => {
-      const aStart = a?.start || '00:00';
-      const bStart = b?.start || '00:00';
-      return aStart.localeCompare(bStart);
-    });
+    return [...raw].sort((a, b) => a.start.localeCompare(b.start));
   }, [weeklyRoutine, activeDay]);
 
   const activeDayObj = DAYS_OF_WEEK.find((d) => d.id === activeDay);
@@ -50,10 +48,10 @@ export default function RoutineEditor() {
   const handleOpenAdd = () => {
     setEditingSlotId(null);
     setSlotTitle('');
-    setSlotStart('09:00');
-    setSlotEnd('10:00');
+    setSlotStart('08:00');
+    setSlotEnd('09:00');
     setSlotCategory('study');
-    setSlotSubjectId(subjects[0]?.id || '');
+    setSlotSubjectId('');
     setIsModalOpen(true);
   };
 
@@ -97,11 +95,19 @@ export default function RoutineEditor() {
               Schedule & Timetable Editor
             </h2>
             <p className="text-xs text-[var(--text-muted)] mt-0.5">
-              Customize daily schedules, generate automatic shift routines, or apply quick day presets
+              Customize daily schedules, manage subject period timings, or auto-generate complete timetable
             </p>
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
+            <button
+              onClick={() => regenerateRoutineFromSubjects(subjects, profile?.shift)}
+              className="btn-primary text-xs py-2 px-3 flex items-center gap-1.5 shadow-xs cursor-pointer"
+              title="Auto-generate complete weekly timetable using all active subjects"
+            >
+              <Sparkles size={13} />
+              <span>Auto-Generate from Subjects</span>
+            </button>
 
             <button
               onClick={handleOpenAdd}

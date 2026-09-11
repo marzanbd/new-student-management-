@@ -700,6 +700,20 @@ export function RoutineProvider({ children }) {
     showToast('Subject removed', 'info');
   };
 
+  const moveSubject = (id, direction) => {
+    const idx = subjects.findIndex((s) => s.id === id);
+    if (idx === -1) return;
+    if (direction === 'up' && idx === 0) return;
+    if (direction === 'down' && idx === subjects.length - 1) return;
+    const targetIdx = direction === 'up' ? idx - 1 : idx + 1;
+    const copy = [...subjects];
+    const [moved] = copy.splice(idx, 1);
+    copy.splice(targetIdx, 0, moved);
+    setSubjects(copy);
+    localStorage.setItem('cached_subjects', JSON.stringify(copy));
+    triggerCloudSync({ subjects: copy });
+  };
+
   // Routine Slots Management
   const addRoutineSlot = (dayKey, slot) => {
     const newSlot = {
@@ -841,6 +855,24 @@ export function RoutineProvider({ children }) {
     });
   }, [profile, currentUser, triggerCloudSync]);
 
+  // Regenerate Entire Routine from Active Subjects
+  const regenerateRoutineFromSubjects = useCallback((customSubjects = subjects, customShift = profile?.shift) => {
+    const synthesized = generateSmartRoutine({
+      shift: customShift || 'morning',
+      subjects: customSubjects || [],
+      extraSkills: profile?.skills || [],
+      collegeDays: ['sat', 'sun', 'mon', 'tue', 'wed', 'thu']
+    });
+
+    setWeeklyRoutine(synthesized.weeklyRoutine);
+    localStorage.setItem('cached_routine', JSON.stringify(synthesized.weeklyRoutine));
+    triggerCloudSync({
+      subjects: customSubjects,
+      weeklyRoutine: synthesized.weeklyRoutine
+    });
+    showToast('Smart timetable regenerated from your subjects!', 'success');
+  }, [subjects, profile, triggerCloudSync, showToast]);
+
   // Complete Academic Onboarding & Synthesize Custom Routine
   const completeOnboarding = useCallback(async ({
     name,
@@ -952,6 +984,27 @@ export function RoutineProvider({ children }) {
     updateTask(taskId, { status: newStatus });
   };
 
+  // Reorder Tasks (Drag & Drop or Manual Reorder)
+  const reorderTasks = (newTasksList) => {
+    setTasks(newTasksList);
+    localStorage.setItem('cached_tasks', JSON.stringify(newTasksList));
+    triggerCloudSync({ tasks: newTasksList });
+  };
+
+  const moveTask = (taskId, direction) => {
+    const idx = tasks.findIndex((t) => t.id === taskId);
+    if (idx === -1) return;
+    if (direction === 'up' && idx === 0) return;
+    if (direction === 'down' && idx === tasks.length - 1) return;
+    const targetIdx = direction === 'up' ? idx - 1 : idx + 1;
+    const copy = [...tasks];
+    const [moved] = copy.splice(idx, 1);
+    copy.splice(targetIdx, 0, moved);
+    setTasks(copy);
+    localStorage.setItem('cached_tasks', JSON.stringify(copy));
+    triggerCloudSync({ tasks: copy });
+  };
+
   // Add Focus Minutes (e.g. from Pomodoro sessions)
   const addFocusMinutes = (mins) => {
     const updated = todayFocusMinutes + mins;
@@ -1042,6 +1095,8 @@ export function RoutineProvider({ children }) {
         addSubject,
         updateSubject,
         deleteSubject,
+        moveSubject,
+        regenerateRoutineFromSubjects,
         weeklyRoutine,
         addRoutineSlot,
         updateRoutineSlot,
@@ -1062,6 +1117,8 @@ export function RoutineProvider({ children }) {
         updateTask,
         deleteTask,
         toggleTaskStatus,
+        reorderTasks,
+        moveTask,
         todayFocusMinutes,
         addFocusMinutes,
         toasts,

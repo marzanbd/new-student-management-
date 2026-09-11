@@ -10,7 +10,10 @@ import {
   ArrowRight,
   Sun,
   School,
-  Moon
+  Moon,
+  GripVertical,
+  ChevronUp,
+  ChevronDown
 } from 'lucide-react';
 
 export default function Dashboard({ setTab, onOpenPomodoro }) {
@@ -21,6 +24,7 @@ export default function Dashboard({ setTab, onOpenPomodoro }) {
     subjects,
     tasks,
     toggleTaskStatus,
+    moveTask,
     todayFocusMinutes,
     profile,
     currentUser,
@@ -425,15 +429,40 @@ export default function Dashboard({ setTab, onOpenPomodoro }) {
                   All tasks completed! Enjoy your day.
                 </div>
               ) : (
-                pendingTasks.map((task) => (
+                pendingTasks.map((task, idx) => (
                   <div
                     key={task.id}
                     className="p-2.5 rounded-lg border border-[var(--surface-border)] bg-[var(--bg-base)] flex items-center justify-between gap-2"
                   >
                     <div className="flex items-center gap-2 min-w-0">
+                      {/* Grip dots & position control */}
+                      <div className="flex items-center gap-0.5 text-[var(--text-muted)] shrink-0">
+                        <GripVertical size={13} className="opacity-40" />
+                        <div className="flex flex-col -space-y-1">
+                          <button
+                            type="button"
+                            onClick={() => moveTask(task.id, 'up')}
+                            disabled={idx === 0}
+                            className="p-0.5 text-[var(--text-muted)] hover:text-[var(--text-main)] disabled:opacity-20 cursor-pointer disabled:cursor-not-allowed"
+                            title="Move task up"
+                          >
+                            <ChevronUp size={10} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => moveTask(task.id, 'down')}
+                            disabled={idx === pendingTasks.length - 1}
+                            className="p-0.5 text-[var(--text-muted)] hover:text-[var(--text-main)] disabled:opacity-20 cursor-pointer disabled:cursor-not-allowed"
+                            title="Move task down"
+                          >
+                            <ChevronDown size={10} />
+                          </button>
+                        </div>
+                      </div>
+
                       <button
                         onClick={() => toggleTaskStatus(task.id)}
-                        className="text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
+                        className="text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer shrink-0"
                       >
                         <Circle size={14} />
                       </button>
@@ -444,7 +473,7 @@ export default function Dashboard({ setTab, onOpenPomodoro }) {
 
                     <button
                       onClick={() => onOpenPomodoro(task)}
-                      className="text-[var(--text-muted)] hover:text-[var(--text-main)] p-1 cursor-pointer"
+                      className="text-[var(--text-muted)] hover:text-[var(--text-main)] p-1 cursor-pointer shrink-0"
                       title="Focus on this task"
                     >
                       <Play size={11} fill="currentColor" />
