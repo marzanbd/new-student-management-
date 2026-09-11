@@ -4,13 +4,12 @@ import {
   CheckSquare,
   BookOpen,
   Settings,
-  Target,
-  Home
+  Target
 } from 'lucide-react';
 import { useRoutine } from '../context/useRoutine';
 
 export default function Navigation({ currentTab, setTab }) {
-  const { todayFocusMinutes, profile, switchViewMode } = useRoutine();
+  const { todayFocusMinutes, profile } = useRoutine();
 
   const navItems = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -28,7 +27,7 @@ export default function Navigation({ currentTab, setTab }) {
           {/* Brand Header */}
           <div className="flex items-center justify-between px-2 py-3 mb-5 border-b border-[var(--surface-border)] pb-4">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-[var(--accent-primary)] text-[var(--accent-primary-text)] flex items-center justify-center font-bold text-sm tracking-tighter">
+              <div className="w-8 h-8 rounded-lg bg-[var(--accent-primary)] text-[var(--accent-primary-text)] flex items-center justify-center font-bold text-sm tracking-tighter shadow-xs">
                 PR
               </div>
               <div className="min-w-0">
@@ -36,7 +35,7 @@ export default function Navigation({ currentTab, setTab }) {
                   PolyRoutine
                 </div>
                 <div className="text-[10px] text-[var(--text-subtle)] font-medium truncate">
-                  {profile?.department?.split(' ')[0] || 'Polytechnic'} • {profile?.semester?.replace(' Semester', '') || 'OS'}
+                  {profile?.department?.split(' ')[0] || 'Polytechnic'} • {profile?.semester?.replace(' Semester', '') || '4th'}
                 </div>
               </div>
             </div>
@@ -53,35 +52,24 @@ export default function Navigation({ currentTab, setTab }) {
                   onClick={() => setTab(item.id)}
                   className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-medium transition-all text-left cursor-pointer ${
                     isActive
-                      ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-text)] font-semibold shadow-sm'
+                      ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-text)] font-semibold shadow-xs'
                       : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--surface-card)]'
                   }`}
                 >
-                  <Icon size={16} />
+                  <Icon size={16} className={isActive ? 'text-[var(--accent-primary-text)]' : 'text-[var(--text-muted)]'} />
                   <span>{item.label}</span>
                 </button>
               );
             })}
           </nav>
-
-          {/* Jump to Landing Page */}
-          <div className="pt-3 mt-3 border-t border-[var(--surface-border)]">
-            <button
-              onClick={() => switchViewMode('landing')}
-              className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--surface-card)] transition-colors text-left cursor-pointer"
-            >
-              <Home size={16} />
-              <span>Landing Page</span>
-            </button>
-          </div>
         </div>
 
         {/* Strictly Sticky / Pinned to Bottom Target Card */}
         <div className="sticky bottom-0 bg-[var(--bg-base)] pt-3 pb-1 border-t border-[var(--surface-border)]">
-          <div className="p-3 rounded-xl border border-[var(--surface-border-strong)] bg-[var(--surface-card)] space-y-2 shadow-sm">
+          <div className="p-3 rounded-xl border border-[var(--surface-border-strong)] bg-[var(--surface-card)] space-y-2 shadow-xs">
             <div className="flex items-center justify-between text-xs font-semibold text-[var(--text-main)]">
               <span className="flex items-center gap-1.5">
-                <Target size={14} className="text-white" />
+                <Target size={14} className="text-emerald-500 shrink-0" />
                 <span>Study Focus Target</span>
               </span>
               <span className="font-mono text-[11px] text-[var(--text-muted)]">
@@ -91,7 +79,7 @@ export default function Navigation({ currentTab, setTab }) {
 
             <div className="w-full bg-[var(--surface-border)] h-1.5 rounded-full overflow-hidden">
               <div
-                className="bg-white h-full rounded-full transition-all duration-300"
+                className="bg-emerald-500 h-full rounded-full transition-all duration-300"
                 style={{ width: `${Math.min(100, Math.round((todayFocusMinutes / 300) * 100))}%` }}
               />
             </div>
@@ -124,13 +112,6 @@ export default function Navigation({ currentTab, setTab }) {
             </button>
           );
         })}
-        <button
-          onClick={() => switchViewMode('landing')}
-          className="flex flex-col items-center py-1.5 px-3 rounded-lg text-[10px] font-medium text-[var(--text-subtle)] hover:text-[var(--text-muted)] transition-all"
-        >
-          <Home size={18} className="text-[var(--text-subtle)] mb-0.5" />
-          <span>Home</span>
-        </button>
       </div>
     </>
   );

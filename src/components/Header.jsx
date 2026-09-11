@@ -7,7 +7,6 @@ import {
   Settings,
   BookOpen,
   LogOut,
-  Home,
   ChevronDown
 } from 'lucide-react';
 
@@ -18,7 +17,6 @@ export default function Header({ onOpenSettings }) {
     profile,
     currentUser,
     logout,
-    switchViewMode,
     weeklyRoutine,
     DAYS_OF_WEEK
   } = useRoutine();
@@ -87,120 +85,109 @@ export default function Header({ onOpenSettings }) {
   const initial = displayName.charAt(0).toUpperCase();
 
   return (
-    <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-6 mb-6 border-b border-[var(--surface-border)] relative">
-      <div>
-        <div className="flex items-center gap-2 mb-1.5 flex-wrap">
-          <span className="badge-minimal">
-            <BookOpen size={12} /> {profile.department || 'CST'} • {profile.semester || '4th Sem'}
-          </span>
-          <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-white/10 text-white border border-white/10">
-            {todayInfo?.name}
+    <header className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-4 mb-5 border-b border-[var(--surface-border)] relative">
+      {/* Left Context: Academic Track & Live Day */}
+      <div className="flex items-center gap-2 flex-wrap min-w-0">
+        <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[var(--surface-border)] bg-[var(--surface-card)] text-xs font-semibold text-[var(--text-main)] shadow-2xs">
+          <BookOpen size={13} className="text-emerald-500 shrink-0" />
+          <span className="truncate max-w-[260px] sm:max-w-xs">
+            {profile.department || 'CST'} • {profile.semester || '4th Semester'}
           </span>
         </div>
-        <h1 className="text-2xl font-bold tracking-tight text-[var(--text-main)]">
-          {displayName}
-        </h1>
-        <p className="text-xs text-[var(--text-muted)] mt-0.5">
-          {dateStr} • Target GPA: {profile.targetGpa || '3.85'}
-        </p>
+
+        <span className="text-xs font-bold px-2.5 py-1.5 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 shrink-0">
+          {todayInfo?.name}
+        </span>
+
+        <span className="text-xs font-medium text-[var(--text-muted)] hidden sm:inline shrink-0">
+          {dateStr}
+        </span>
       </div>
 
-      <div className="flex items-center gap-2.5 flex-wrap">
-        {/* Monospaced Live Clock */}
-        <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-[var(--surface-border)] bg-[var(--surface-card)] text-xs font-mono font-medium text-[var(--text-main)]">
-          <Clock size={13} className="text-[var(--text-muted)]" />
-          <span>{timeStr}</span>
-        </div>
-
-        {/* Currently Active Period Badge */}
+      {/* Right Controls: Active Slot, Live Clock, Theme Toggle, User Profile */}
+      <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap justify-end">
+        {/* Currently Active Period Badge (High contrast in Light & Dark modes) */}
         {activeSlot && (
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/10 border border-white/20 text-white text-xs font-medium">
-            <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
-            <span className="truncate max-w-[160px]">Now: {activeSlot.title}</span>
+          <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-emerald-700 dark:text-emerald-300 text-xs font-semibold shadow-2xs">
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+            <span className="truncate max-w-[130px] sm:max-w-[180px]">Now: {activeSlot.title}</span>
           </div>
         )}
 
-        {/* Landing Page Button */}
-        <button
-          onClick={() => switchViewMode('landing')}
-          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[var(--surface-border)] bg-[var(--surface-card)] text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[var(--surface-border-strong)] transition-all cursor-pointer shadow-xs"
-          title="Return to Landing Page"
-        >
-          <Home size={14} />
-          <span className="hidden sm:inline">Landing Page</span>
-        </button>
+        {/* Monospaced Live Clock */}
+        <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[var(--surface-border)] bg-[var(--surface-card)] text-xs font-mono font-semibold text-[var(--text-main)] shadow-2xs shrink-0">
+          <Clock size={13} className="text-emerald-500 shrink-0" />
+          <span>{timeStr}</span>
+        </div>
 
         {/* Dark / Light Toggle */}
         <button
+          type="button"
           onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-          className="p-2 rounded-lg border border-[var(--surface-border)] bg-[var(--surface-card)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[var(--surface-border-strong)] transition-all cursor-pointer"
+          className="p-1.5 rounded-lg border border-[var(--surface-border)] bg-[var(--surface-card)] text-[var(--text-main)] hover:bg-[var(--surface-card-hover)] hover:border-[var(--surface-border-strong)] transition-all cursor-pointer shadow-2xs shrink-0"
           title={`Switch to ${theme === 'dark' ? 'Light' : 'Dark'} Mode`}
           aria-label="Toggle Theme"
         >
-          {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
+          {theme === 'dark' ? <Sun size={15} className="text-amber-400" /> : <Moon size={15} className="text-slate-700" />}
         </button>
 
         {/* Account / Profile Dropdown Menu */}
-        <div className="relative" ref={dropdownRef}>
+        <div className="relative shrink-0" ref={dropdownRef}>
           <button
+            type="button"
             onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-            className="flex items-center gap-2 p-1.5 pr-2.5 rounded-xl border border-[var(--surface-border)] bg-[var(--surface-card)] hover:border-[var(--surface-border-strong)] transition-all cursor-pointer"
+            className="flex items-center gap-2 p-1 pr-2.5 rounded-xl border border-[var(--surface-border)] bg-[var(--surface-card)] hover:border-[var(--surface-border-strong)] hover:bg-[var(--surface-card-hover)] transition-all cursor-pointer shadow-2xs"
+            title="User Profile Menu"
           >
-            <div className="w-6 h-6 rounded-lg bg-[var(--accent-primary)] text-[var(--accent-primary-text)] font-bold text-xs flex items-center justify-center shadow-xs">
+            <div className="w-7 h-7 rounded-lg bg-gradient-to-tr from-emerald-500 to-teal-500 text-black font-extrabold text-xs flex items-center justify-center shadow-xs">
               {initial}
             </div>
-            <span className="text-xs font-semibold text-[var(--text-main)] hidden md:inline truncate max-w-[100px]">
+            <span className="text-xs font-bold text-[var(--text-main)] hidden md:inline truncate max-w-[110px]">
               {displayName.split(' ')[0]}
             </span>
-            <ChevronDown size={13} className="text-[var(--text-muted)]" />
+            <ChevronDown size={13} className="text-[var(--text-muted)] shrink-0" />
           </button>
 
           {/* Dropdown Popup */}
           {isDropdownOpen && (
             <div className="absolute right-0 top-full mt-2 w-64 rounded-xl border border-[var(--surface-border-strong)] bg-[var(--surface-card)] shadow-2xl p-3 z-50 space-y-2 animate-in fade-in-50 duration-150">
               <div className="border-b border-[var(--surface-border)] pb-2 px-1">
-                <div className="font-semibold text-xs text-[var(--text-main)] truncate">
+                <div className="font-bold text-xs text-[var(--text-main)] truncate">
                   {displayName}
                 </div>
                 <div className="text-[11px] text-[var(--text-muted)] truncate font-mono">
                   {displayEmail}
                 </div>
-                <div className="text-[10px] text-[var(--text-subtle)] mt-1">
+                <div className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium mt-1 truncate">
+                  {profile.polytechnic}
+                </div>
+                <div className="text-[10px] text-[var(--text-subtle)] truncate">
                   {profile.department}
                 </div>
               </div>
 
               <div className="space-y-1">
                 <button
+                  type="button"
                   onClick={() => {
                     setIsDropdownOpen(false);
                     onOpenSettings?.();
                   }}
                   className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--surface-card-hover)] transition-colors text-left cursor-pointer"
                 >
-                  <Settings size={14} />
+                  <Settings size={14} className="shrink-0" />
                   <span>Account & Settings</span>
                 </button>
 
                 <button
-                  onClick={() => {
-                    setIsDropdownOpen(false);
-                    switchViewMode('landing');
-                  }}
-                  className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--surface-card-hover)] transition-colors text-left cursor-pointer"
-                >
-                  <Home size={14} />
-                  <span>View Landing Page</span>
-                </button>
-
-                <button
+                  type="button"
                   onClick={() => {
                     setIsDropdownOpen(false);
                     logout();
                   }}
-                  className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs text-rose-400 hover:bg-rose-500/10 transition-colors text-left cursor-pointer pt-1 border-t border-[var(--surface-border)]"
+                  className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-rose-500 dark:text-rose-400 hover:bg-rose-500/10 transition-colors text-left cursor-pointer pt-1 border-t border-[var(--surface-border)]"
                 >
-                  <LogOut size={14} />
+                  <LogOut size={14} className="shrink-0" />
                   <span>Sign Out</span>
                 </button>
               </div>

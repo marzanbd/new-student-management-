@@ -9,23 +9,23 @@
   --surface-card: #ffffff;
   --surface-card-hover: #f1f5f9;
   --surface-border: #e2e8f0;
-  --surface-border-strong: #cbd5e1;
+  --surface-border-strong: #94a3b8;
 
   --text-main: #0f172a;
-  --text-muted: #475569;
+  --text-muted: #334155;
   --text-subtle: #64748b;
 
   --accent-primary: #0f172a;
   --accent-primary-text: #ffffff;
   --accent-secondary: #f1f5f9;
 
-  --badge-bg: rgba(15, 23, 42, 0.06);
-  --badge-border: rgba(15, 23, 42, 0.12);
+  --badge-bg: rgba(15, 23, 42, 0.05);
+  --badge-border: rgba(15, 23, 42, 0.18);
 
-  --pill-code-bg: rgba(15, 23, 42, 0.08);
+  --pill-code-bg: #f1f5f9;
   --pill-code-text: #0f172a;
 
-  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.06), 0 6px 16px rgba(0, 0, 0, 0.04);
+  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.06), 0 4px 12px rgba(0, 0, 0, 0.03);
   --shadow-modal: 0 20px 45px -10px rgba(0, 0, 0, 0.18);
 }
 

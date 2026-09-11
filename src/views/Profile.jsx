@@ -169,11 +169,11 @@ export default function Profile() {
                   onClick={() => setShift('morning')}
                   className={`py-2 px-2.5 rounded-lg border text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
                     shift === 'morning'
-                      ? 'border-white bg-white text-black'
-                      : 'border-[var(--surface-border)] bg-[var(--bg-base)] text-[var(--text-muted)] hover:text-white'
+                      ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-primary-text)] font-bold shadow-xs'
+                      : 'border-[var(--surface-border)] bg-[var(--surface-card)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[var(--surface-border-strong)]'
                   }`}
                 >
-                  <Sun size={12} />
+                  <Sun size={12} className="shrink-0" />
                   <span>1st Shift (Morning)</span>
                 </button>
 
@@ -182,11 +182,11 @@ export default function Profile() {
                   onClick={() => setShift('day')}
                   className={`py-2 px-2.5 rounded-lg border text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
                     shift === 'day'
-                      ? 'border-white bg-white text-black'
-                      : 'border-[var(--surface-border)] bg-[var(--bg-base)] text-[var(--text-muted)] hover:text-white'
+                      ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-primary-text)] font-bold shadow-xs'
+                      : 'border-[var(--surface-border)] bg-[var(--surface-card)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[var(--surface-border-strong)]'
                   }`}
                 >
-                  <Moon size={12} />
+                  <Moon size={12} className="shrink-0" />
                   <span>2nd Shift (Day)</span>
                 </button>
               </div>

@@ -138,7 +138,7 @@ export default function RoutineEditor() {
                 }`}
               >
                 <span>{day.name}</span>
-                <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${isActive ? 'bg-black/20 text-black dark:text-white' : 'bg-white/5 text-[var(--text-subtle)]'}`}>
+                <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${isActive ? 'bg-[var(--accent-primary-text)]/20 text-[var(--accent-primary-text)]' : 'bg-[var(--surface-card)] text-[var(--text-muted)] border border-[var(--surface-border)]'}`}>
                   {slotCount}
                 </span>
               </button>

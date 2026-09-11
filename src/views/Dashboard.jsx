@@ -117,43 +117,47 @@ export default function Dashboard({ setTab, onOpenPomodoro }) {
   return (
     <div className="space-y-6">
       {/* 0. Student Academic Identity Bar */}
-      <section className="clean-card p-4 sm:p-5 border-[var(--surface-border)] bg-gradient-to-r from-[var(--surface-card)] via-[var(--surface-card)] to-emerald-500/5">
+      {/* 0. Student Academic Identity Hero Card */}
+      <section className="clean-card p-4 sm:p-5 border-[var(--surface-border-strong)] bg-gradient-to-r from-[var(--surface-card)] via-[var(--surface-card)] to-emerald-500/5 shadow-xs">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-lg sm:text-xl font-bold text-[var(--text-main)]">
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-main)]">
                 {currentUser?.name || profile?.name || 'Polytechnic Student'}
               </h1>
-              <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold border ${
+              <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold border ${
                 profile?.shift === 'morning'
-                  ? 'bg-amber-500/10 text-amber-400 border-amber-500/20'
-                  : 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20'
+                  ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30'
+                  : 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-500/30'
               }`}>
                 {profile?.shift === 'morning' ? '🌅 1st Shift (08:00 AM – 01:15 PM)' : '☀️ 2nd Shift (01:30 PM – 06:00 PM)'}
               </span>
-              <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold border ${
+              <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold border ${
                 profile?.isIrregular || profile?.studentStatus === 'irregular'
-                  ? 'bg-rose-500/10 text-rose-400 border-rose-500/20'
-                  : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+                  ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30'
+                  : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
               }`}>
                 {profile?.isIrregular || profile?.studentStatus === 'irregular' ? '⚠️ Irregular Student' : '🎓 Regular Student'}
               </span>
             </div>
-            <p className="text-xs text-[var(--text-muted)] flex items-center gap-2 flex-wrap">
+            <p className="text-xs sm:text-sm text-[var(--text-muted)] flex items-center gap-2 flex-wrap">
               <span className="font-semibold text-[var(--text-main)]">{profile?.polytechnic || 'Polytechnic Institute'}</span>
               <span>•</span>
-              <span>{profile?.department || 'Computer Science & Technology (CST)'}</span>
+              <span className="text-[var(--text-main)] font-medium">{profile?.department || 'Computer Science & Technology (CST)'}</span>
               <span>•</span>
-              <span className="font-medium text-emerald-400">{profile?.semester || '4th Semester'}</span>
+              <span className="font-bold text-emerald-600 dark:text-emerald-400">{profile?.semester || '4th Semester'}</span>
+              <span>•</span>
+              <span className="font-mono text-[var(--text-muted)]">Target GPA: {profile?.targetGpa || '3.80'}</span>
             </p>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
             <button
               onClick={() => setIsOnboardingActive(true)}
-              className="px-3 py-1.5 rounded-lg border border-[var(--surface-border)] text-xs text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[var(--text-muted)] transition-all cursor-pointer"
+              className="btn-secondary text-xs sm:text-sm py-2 px-3.5 font-bold flex items-center gap-2 border-[var(--surface-border-strong)] shadow-xs cursor-pointer hover:border-[var(--text-main)] transition-all"
             >
-              ⚙️ Edit Profile & Subjects
+              <span>⚙️</span>
+              <span>Edit Profile & Subjects</span>
             </button>
           </div>
         </div>
@@ -282,26 +286,31 @@ export default function Dashboard({ setTab, onOpenPomodoro }) {
             </div>
 
             {/* Filter Pills */}
-            <div className="flex items-center gap-1 overflow-x-auto pb-1 sm:pb-0">
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
               {[
                 { id: 'all', label: 'All' },
                 { id: 'morning', label: 'Morning', icon: Sun },
                 { id: 'afternoon', label: 'Afternoon', icon: School },
                 { id: 'evening', label: 'Night', icon: Moon },
                 { id: 'study', label: 'Study Only' }
-              ].map((filter) => (
-                <button
-                  key={filter.id}
-                  onClick={() => setActiveFilter(filter.id)}
-                  className={`px-2.5 py-1 rounded-md text-xs font-medium transition-all cursor-pointer whitespace-nowrap ${
-                    activeFilter === filter.id
-                      ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-text)]'
-                      : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--surface-card)]'
-                  }`}
-                >
-                  {filter.label}
-                </button>
-              ))}
+              ].map((filter) => {
+                const Icon = filter.icon;
+                const isActive = activeFilter === filter.id;
+                return (
+                  <button
+                    key={filter.id}
+                    onClick={() => setActiveFilter(filter.id)}
+                    className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
+                      isActive
+                        ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-text)] shadow-xs'
+                        : 'border border-[var(--surface-border)] bg-[var(--surface-card)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[var(--surface-border-strong)]'
+                    }`}
+                  >
+                    {Icon && <Icon size={12} className={isActive ? 'text-[var(--accent-primary-text)]' : 'text-[var(--text-muted)]'} />}
+                    <span>{filter.label}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -338,7 +347,7 @@ export default function Dashboard({ setTab, onOpenPomodoro }) {
                         {isCompleted ? (
                           <CheckCircle2 size={18} className="text-emerald-500" />
                         ) : (
-                          <Circle size={18} />
+                          <Circle size={18} className="text-slate-400 dark:text-slate-500 hover:text-emerald-500 transition-colors" />
                         )}
                       </button>
 
@@ -371,10 +380,10 @@ export default function Dashboard({ setTab, onOpenPomodoro }) {
                     {(slot.category === 'study' || slot.category === 'skill') && (
                       <button
                         onClick={() => onOpenPomodoro(slot)}
-                        className="p-1.5 rounded text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--surface-card-hover)] transition-colors cursor-pointer shrink-0"
+                        className="p-1.5 rounded-lg border border-[var(--surface-border)] bg-[var(--surface-card)] text-[var(--text-main)] hover:border-[var(--surface-border-strong)] hover:bg-[var(--surface-card-hover)] transition-all cursor-pointer shrink-0 shadow-2xs"
                         title="Start focus timer for this session"
                       >
-                        <Play size={13} fill="currentColor" />
+                        <Play size={13} fill="currentColor" className="text-emerald-600 dark:text-emerald-400" />
                       </button>
                     )}
                   </div>
