@@ -1,414 +1,436 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { useRoutine } from '../context/useRoutine';
 import {
-  CheckCircle2,
-  Clock,
-  BookOpen,
   Play,
+  Check,
+  Clock,
+  CheckCircle2,
+  Circle,
+  Calendar,
   ArrowRight,
-  Flame,
-  Target,
-  Plus
+  Sun,
+  School,
+  Moon
 } from 'lucide-react';
-import Timeline from '../components/Timeline';
 
 export default function Dashboard({ setTab, onOpenPomodoro }) {
   const {
     weeklyRoutine,
     completedSlots,
-    toggleSlotDone,
+    toggleSlotCompleted,
     subjects,
     tasks,
-    updateTask,
-    dailyGoal,
+    toggleTaskStatus,
     todayFocusMinutes,
     DAYS_OF_WEEK
   } = useRoutine();
 
-  const [currentTime, setCurrentTime] = useState(new Date());
+  const [activeFilter, setActiveFilter] = useState('all'); // all, morning, afternoon, evening, study
 
-  useEffect(() => {
-    const timer = setInterval(() => setCurrentTime(new Date()), 1000);
-    return () => clearInterval(timer);
-  }, []);
+  // Current day calculation
+  const dayKeyMap = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+  const todayKey = dayKeyMap[new Date().getDay()] || 'sat';
+  const todayInfo = DAYS_OF_WEEK.find((d) => d.id === todayKey);
 
-  // Today's routine key
-  const todayKey = useMemo(() => {
-    const dayKeyMap = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
-    return dayKeyMap[currentTime.getDay()];
-  }, [currentTime]);
-
-  const todayInfo = useMemo(() => {
-    return DAYS_OF_WEEK.find(d => d.id === todayKey);
-  }, [DAYS_OF_WEEK, todayKey]);
-
+  // Sort slots safely
   const todaySlots = useMemo(() => {
-    return weeklyRoutine[todayKey] || [];
+    const raw = weeklyRoutine[todayKey] || [];
+    return [...raw].sort((a, b) => {
+      const aStart = a?.start || '00:00';
+      const bStart = b?.start || '00:00';
+      return aStart.localeCompare(bStart);
+    });
   }, [weeklyRoutine, todayKey]);
 
-  // Minutes from midnight
-  const nowMins = currentTime.getHours() * 60 + currentTime.getMinutes();
+  // Find Current Active Slot and Next Slot
+  const now = new Date();
+  const nowMins = now.getHours() * 60 + now.getMinutes();
 
-  // Find active slot & next slot
-  const { activeSlot, nextSlot, activeSlotRemaining } = useMemo(() => {
-    let active = null;
-    let next = null;
-    let remainingMins = 0;
+  let activeSlot = null;
+  let nextSlot = null;
+  let minutesRemaining = 0;
 
+  for (let i = 0; i < todaySlots.length; i++) {
+    const slot = todaySlots[i];
+    if (!slot?.start || !slot?.end || typeof slot.start !== 'string' || !slot.start.includes(':')) {
+      continue;
+    }
+    const [sh, sm] = slot.start.split(':').map(Number);
+    const [eh, em] = slot.end.split(':').map(Number);
+    if (isNaN(sh) || isNaN(sm) || isNaN(eh) || isNaN(em)) continue;
+
+    const startMins = sh * 60 + sm;
+    const endMins = eh * 60 + em;
+
+    const isCurrent = startMins <= endMins
+      ? nowMins >= startMins && nowMins < endMins
+      : nowMins >= startMins || nowMins < endMins;
+
+    if (isCurrent) {
+      activeSlot = slot;
+      minutesRemaining = endMins >= nowMins ? endMins - nowMins : 0;
+      nextSlot = todaySlots[i + 1] || null;
+      break;
+    }
+  }
+
+  // If no slot is active, pick next upcoming slot
+  if (!activeSlot) {
     for (let i = 0; i < todaySlots.length; i++) {
       const slot = todaySlots[i];
-      if (!slot?.start || !slot?.end || typeof slot.start !== 'string' || !slot.start.includes(':')) {
-        continue;
-      }
+      if (!slot?.start || typeof slot.start !== 'string' || !slot.start.includes(':')) continue;
       const [sh, sm] = slot.start.split(':').map(Number);
-      const [eh, em] = slot.end.split(':').map(Number);
-      if (isNaN(sh) || isNaN(sm) || isNaN(eh) || isNaN(em)) continue;
-      const sMins = sh * 60 + sm;
-      const eMins = eh * 60 + em;
-
-      const isCurrent = sMins <= eMins
-        ? (nowMins >= sMins && nowMins < eMins)
-        : (nowMins >= sMins || nowMins < eMins);
-
-      if (isCurrent) {
-        active = slot;
-        next = todaySlots[i + 1] || null;
-        remainingMins = Math.max(0, eMins - nowMins);
+      if (isNaN(sh) || isNaN(sm)) continue;
+      const startMins = sh * 60 + sm;
+      if (startMins > nowMins) {
+        nextSlot = slot;
         break;
-      } else if (sMins > nowMins && !next) {
-        next = slot;
       }
     }
+  }
 
-    return { activeSlot: active, nextSlot: next, activeSlotRemaining: remainingMins };
-  }, [todaySlots, nowMins]);
+  // Filter slots
+  const filteredSlots = useMemo(() => {
+    return todaySlots.filter((slot) => {
+      if (!slot?.start) return false;
+      const [sh] = slot.start.split(':').map(Number);
 
-  // Today routine completion percentage
-  const routineProgress = useMemo(() => {
-    if (todaySlots.length === 0) return 0;
-    const completedCount = todaySlots.filter(s => completedSlots.includes(s.id)).length;
-    return Math.round((completedCount / todaySlots.length) * 100);
-  }, [todaySlots, completedSlots]);
+      if (activeFilter === 'morning') return sh >= 5 && sh < 12;
+      if (activeFilter === 'afternoon') return sh >= 12 && sh < 18;
+      if (activeFilter === 'evening') return sh >= 18 || sh < 5;
+      if (activeFilter === 'study') return slot.category === 'study' || slot.category === 'skill';
+      return true;
+    });
+  }, [todaySlots, activeFilter]);
 
-  // Pending tasks
-  const pendingTasks = tasks.filter(t => t.status !== 'Completed').slice(0, 4);
+  // Progress metrics
+  const totalSlots = todaySlots.length;
+  const completedCount = todaySlots.filter((s) => completedSlots.includes(s.id)).length;
+  const progressPercent = totalSlots > 0 ? Math.round((completedCount / totalSlots) * 100) : 0;
+
+  // Active pending tasks
+  const pendingTasks = tasks.filter((t) => t.status !== 'completed').slice(0, 4);
 
   return (
-    <div className="space-y-6 pb-20 lg:pb-6 fade-in">
-      {/* ─── Hero Overview Card ─── */}
-      <div className="relative overflow-hidden rounded-3xl glass-panel p-6 md:p-8 bg-gradient-to-br from-indigo-900/40 via-purple-900/20 to-slate-900/60 border border-indigo-500/20 shadow-xl">
-        <div className="absolute top-0 right-0 w-96 h-96 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div>
-            <div className="flex items-center gap-2 mb-2">
-              <span className="glass-pill text-indigo-400 border-indigo-500/30">
-                <Flame size={14} className="text-amber-400" /> Focus Streak: Active
+    <div className="space-y-6">
+      {/* 1. Hero Spotlight: Active Focus Session */}
+      <section className="clean-card p-5 sm:p-6 border-[var(--surface-border-strong)]">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
+          <div className="space-y-2">
+            <div className="flex items-center gap-2">
+              <span className="badge-minimal text-white bg-white/10 border-white/20">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                {activeSlot ? 'Current Session' : 'Next Up'}
               </span>
-              <span className="text-xs font-bold text-slate-400">
-                Today: {todayInfo?.fullBangla} ({todayInfo?.english})
-              </span>
+              {activeSlot && (
+                <span className="text-xs text-[var(--text-muted)] font-mono">
+                  {minutesRemaining} min remaining
+                </span>
+              )}
             </div>
-            <h2 className="text-2xl md:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-              {routineProgress === 100
-                ? "All caught up! Excellent work today! 🎉"
-                : routineProgress > 50
-                ? "Halfway done! Keep the momentum! 🚀"
-                : "Time to dive into today's schedule! 📚"}
+
+            <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-main)]">
+              {activeSlot ? activeSlot.title : (nextSlot ? nextSlot.title : 'All scheduled sessions completed')}
             </h2>
-            <p className="text-sm text-slate-500 dark:text-slate-300 mt-1 max-w-xl">
-              Stay consistent with your 4th Semester syllabus. High focus leads to top results in board exams.
-            </p>
+
+            <div className="flex items-center gap-3 text-xs text-[var(--text-muted)] font-mono">
+              <span className="flex items-center gap-1.5">
+                <Clock size={13} />
+                {activeSlot ? `${activeSlot.start} – ${activeSlot.end}` : (nextSlot ? `Starts at ${nextSlot.start}` : 'Rest time')}
+              </span>
+              {nextSlot && activeSlot && (
+                <span>• Next: {nextSlot.title} ({nextSlot.start})</span>
+              )}
+            </div>
           </div>
 
-          {/* Quick Actions */}
-          <div className="flex items-center gap-3 flex-wrap">
+          <div className="flex items-center gap-2.5 sm:self-auto self-start">
             <button
-              onClick={() => onOpenPomodoro?.()}
-              className="btn-primary cursor-pointer text-sm shadow-indigo-500/30"
+              onClick={() => onOpenPomodoro()}
+              className="btn-primary"
             >
-              <Play size={16} /> Start Focus Timer
+              <Play size={14} fill="currentColor" />
+              <span>Start Focus Timer</span>
             </button>
-            <button
-              onClick={() => setTab('routine')}
-              className="btn-secondary cursor-pointer text-sm"
-            >
-              Full Routine <ArrowRight size={15} />
-            </button>
+
+            {activeSlot && (
+              <button
+                onClick={() => toggleSlotCompleted(activeSlot.id)}
+                className="btn-secondary"
+                title="Mark session as finished"
+              >
+                {completedSlots.includes(activeSlot.id) ? (
+                  <>
+                    <CheckCircle2 size={15} className="text-emerald-400" />
+                    <span>Completed</span>
+                  </>
+                ) : (
+                  <>
+                    <Check size={15} />
+                    <span>Mark Done</span>
+                  </>
+                )}
+              </button>
+            )}
           </div>
         </div>
+      </section>
 
-        {/* Quick Progress Bar */}
-        <div className="mt-6 pt-4 border-t border-slate-200/40 dark:border-white/10">
-          <div className="flex justify-between text-xs font-bold text-slate-600 dark:text-slate-300 mb-2">
-            <span>Today's Routine Completion</span>
-            <span>{routineProgress}% Completed</span>
+      {/* 2. Metrics Strip */}
+      <section className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="clean-card p-4 flex flex-col justify-between">
+          <div className="flex items-center justify-between text-xs text-[var(--text-muted)] mb-2">
+            <span>Schedule Completion</span>
+            <span className="font-mono font-medium text-[var(--text-main)]">{progressPercent}%</span>
           </div>
-          <div className="w-full h-3 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden shadow-inner">
+          <div className="w-full bg-[var(--surface-border)] h-2 rounded-full overflow-hidden mb-1">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-purple-500 transition-all duration-700 ease-out shadow-sm"
-              style={{ width: `${routineProgress}%` }}
+              className="bg-[var(--accent-primary)] h-full rounded-full transition-all duration-300"
+              style={{ width: `${progressPercent}%` }}
             />
           </div>
-        </div>
-      </div>
-
-      {/* ─── Metric Stat Cards Grid ─── */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Stat 1: Routine Slots Done */}
-        <div className="glass-panel p-5 rounded-3xl flex flex-col justify-between">
-          <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-bold mb-3">
-            <span>ROUTINE SLOTS</span>
-            <CheckCircle2 size={18} className="text-indigo-500" />
-          </div>
-          <div>
-            <div className="text-3xl font-extrabold text-slate-900 dark:text-white font-mono">
-              {todaySlots.filter(s => completedSlots.includes(s.id)).length}
-              <span className="text-lg text-slate-400 font-normal"> / {todaySlots.length}</span>
-            </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Checked today</p>
+          <div className="text-[11px] text-[var(--text-subtle)] font-mono">
+            {completedCount} of {totalSlots} sessions completed today
           </div>
         </div>
 
-        {/* Stat 2: Pomodoro Focus Time */}
-        <div className="glass-panel p-5 rounded-3xl flex flex-col justify-between">
-          <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-bold mb-3">
-            <span>FOCUS MINUTES</span>
-            <Clock size={18} className="text-amber-500" />
+        <div className="clean-card p-4 flex flex-col justify-between">
+          <div className="flex items-center justify-between text-xs text-[var(--text-muted)] mb-2">
+            <span>Today's Deep Focus</span>
+            <Clock size={14} />
           </div>
-          <div>
-            <div className="text-3xl font-extrabold text-slate-900 dark:text-white font-mono">
-              {todayFocusMinutes}
-              <span className="text-lg text-slate-400 font-normal"> min</span>
-            </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Pomodoro sessions</p>
+          <div className="text-xl font-bold text-[var(--text-main)] font-mono">
+            {todayFocusMinutes} <span className="text-xs font-normal text-[var(--text-muted)]">minutes</span>
+          </div>
+          <div className="text-[11px] text-[var(--text-subtle)] font-mono">
+            Target: 300 minutes (5 Hours)
           </div>
         </div>
 
-        {/* Stat 3: Total Subjects */}
-        <div className="glass-panel p-5 rounded-3xl flex flex-col justify-between">
-          <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-bold mb-3">
-            <span>SUBJECTS</span>
-            <BookOpen size={18} className="text-emerald-500" />
+        <div className="clean-card p-4 flex flex-col justify-between">
+          <div className="flex items-center justify-between text-xs text-[var(--text-muted)] mb-2">
+            <span>Schedule Template</span>
+            <Calendar size={14} />
           </div>
-          <div>
-            <div className="text-3xl font-extrabold text-slate-900 dark:text-white font-mono">
-              {subjects.length}
-            </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Semester 4 syllabus</p>
+          <div className="text-base font-bold text-[var(--text-main)]">
+            {todayInfo?.name} Routine
           </div>
-        </div>
-
-        {/* Stat 4: Pending Tasks */}
-        <div className="glass-panel p-5 rounded-3xl flex flex-col justify-between">
-          <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-bold mb-3">
-            <span>TASKS DUE</span>
-            <Target size={18} className="text-purple-500" />
-          </div>
-          <div>
-            <div className="text-3xl font-extrabold text-slate-900 dark:text-white font-mono">
-              {tasks.filter(t => t.status !== 'Completed').length}
-            </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-              Goal target: {dailyGoal} / day
-            </p>
+          <div className="text-[11px] text-[var(--text-subtle)]">
+            {todayInfo?.defaultType === 'college' ? 'Classes 1:30 PM - 6:00 PM' : (todayInfo?.defaultType === 'weekend' ? 'Python & Projects Focus' : 'Self-Paced Study Day')}
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* ─── Active Slot & Next Slot Spotlight ─── */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {/* Active Now Card */}
-        <div className="glass-panel p-6 rounded-3xl border-indigo-500/30 relative overflow-hidden flex flex-col justify-between">
-          <div className="flex items-center justify-between mb-4">
-            <span className="text-xs font-black uppercase tracking-wider text-indigo-500 flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-indigo-500 animate-ping" />
-              CURRENT CLASS / ACTIVITY
-            </span>
-            <span className="text-xs font-mono font-bold text-slate-400">
-              {activeSlot ? `${activeSlotRemaining} min remaining` : 'Free buffer'}
-            </span>
-          </div>
-
-          {activeSlot ? (
-            <div>
-              <div className="text-xl font-bold text-slate-900 dark:text-white mb-1">
-                {activeSlot.title}
-              </div>
-              <p className="text-sm text-indigo-500 dark:text-indigo-400 font-semibold mb-4">
-                ⏰ {activeSlot.start} – {activeSlot.end} ({activeSlot.category})
-              </p>
-              <button
-                onClick={() => toggleSlotDone(activeSlot.id)}
-                className={`w-full py-2.5 px-4 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-2 ${
-                  completedSlots.includes(activeSlot.id)
-                    ? 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30'
-                    : 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-md'
-                }`}
-              >
-                <CheckCircle2 size={16} />
-                {completedSlots.includes(activeSlot.id) ? 'Completed for Today!' : 'Mark Current Slot Done'}
-              </button>
-            </div>
-          ) : (
-            <div className="py-4 text-center">
-              <p className="text-slate-500 dark:text-slate-400 text-sm font-medium">
-                No active slot right now. Check your schedule or take a break! 🍵
-              </p>
-            </div>
-          )}
-        </div>
-
-        {/* Up Next Card */}
-        <div className="glass-panel p-6 rounded-3xl flex flex-col justify-between">
-          <div className="flex items-center justify-between mb-4">
-            <span className="text-xs font-black uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-              <ArrowRight size={14} /> UP NEXT
-            </span>
-            <span className="text-xs font-semibold text-slate-400">Next Slot</span>
-          </div>
-
-          {nextSlot ? (
-            <div>
-              <div className="text-xl font-bold text-slate-900 dark:text-white mb-1">
-                {nextSlot.title}
-              </div>
-              <p className="text-sm text-slate-500 dark:text-slate-400 font-semibold mb-4">
-                ⏰ Starts at {nextSlot.start} – {nextSlot.end}
-              </p>
-              <div className="flex items-center gap-2 text-xs font-bold text-slate-600 dark:text-slate-300">
-                <span className="glass-pill">{nextSlot.category}</span>
-              </div>
-            </div>
-          ) : (
-            <div className="py-4 text-center">
-              <p className="text-slate-500 dark:text-slate-400 text-sm font-medium">
-                No further slots scheduled for today. Great job! 🌙
-              </p>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* ─── Two Column Split: Today's Timeline & Tasks ─── */}
+      {/* 3. Main Two-Column Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Left 2 Cols: Today's Routine Timeline */}
-        <div className="lg:col-span-2 space-y-4">
-          <div className="flex items-center justify-between">
+        {/* Left 2 Cols: Schedule Timeline */}
+        <section className="lg:col-span-2 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h3 className="text-xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-                Today's Schedule ({todayInfo?.fullBangla})
+              <h3 className="text-base font-bold text-[var(--text-main)]">
+                Today's Schedule
               </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                {todaySlots.length} scheduled periods • Click checkmark when completed
+              <p className="text-xs text-[var(--text-muted)]">
+                {todayInfo?.name} • CST 4th Semester Time Allocation
               </p>
             </div>
+
+            {/* Filter Pills */}
+            <div className="flex items-center gap-1 overflow-x-auto pb-1 sm:pb-0">
+              {[
+                { id: 'all', label: 'All' },
+                { id: 'morning', label: 'Morning', icon: Sun },
+                { id: 'afternoon', label: 'Afternoon', icon: School },
+                { id: 'evening', label: 'Night', icon: Moon },
+                { id: 'study', label: 'Study Only' }
+              ].map((filter) => (
+                <button
+                  key={filter.id}
+                  onClick={() => setActiveFilter(filter.id)}
+                  className={`px-2.5 py-1 rounded-md text-xs font-medium transition-all cursor-pointer whitespace-nowrap ${
+                    activeFilter === filter.id
+                      ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-text)]'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--surface-card)]'
+                  }`}
+                >
+                  {filter.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Slots List */}
+          <div className="space-y-2">
+            {filteredSlots.length === 0 ? (
+              <div className="clean-card p-8 text-center text-xs text-[var(--text-muted)]">
+                No slots match the selected filter.
+              </div>
+            ) : (
+              filteredSlots.map((slot) => {
+                const isCompleted = completedSlots.includes(slot.id);
+                const isCurrent = activeSlot && activeSlot.id === slot.id;
+                const subject = subjects.find((s) => s.id === slot.subjectId);
+
+                return (
+                  <div
+                    key={slot.id}
+                    className={`clean-card p-3 sm:p-3.5 flex items-center justify-between gap-3 transition-all ${
+                      isCurrent
+                        ? 'border-white/40 bg-white/[0.04]'
+                        : isCompleted
+                        ? 'opacity-60 bg-[var(--surface-card)]'
+                        : ''
+                    }`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      {/* Completion Checkmark */}
+                      <button
+                        onClick={() => toggleSlotCompleted(slot.id)}
+                        className="p-1 text-[var(--text-muted)] hover:text-white transition-colors cursor-pointer shrink-0"
+                        title={isCompleted ? 'Mark incomplete' : 'Mark complete'}
+                      >
+                        {isCompleted ? (
+                          <CheckCircle2 size={18} className="text-emerald-400" />
+                        ) : (
+                          <Circle size={18} />
+                        )}
+                      </button>
+
+                      {/* Time interval */}
+                      <div className="font-mono text-xs text-[var(--text-muted)] w-24 shrink-0">
+                        {slot.start} – {slot.end}
+                      </div>
+
+                      {/* Title & Subject Code */}
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className={`text-xs font-medium truncate ${isCompleted ? 'line-through text-[var(--text-muted)]' : 'text-[var(--text-main)]'}`}>
+                            {slot.title}
+                          </span>
+                          {subject && (
+                            <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-white/10 text-white border border-white/15">
+                              {subject.code}
+                            </span>
+                          )}
+                          {isCurrent && (
+                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-400/10 text-emerald-400 border border-emerald-400/20">
+                              Active
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Quick action: timer for study slot */}
+                    {(slot.category === 'study' || slot.category === 'skill') && (
+                      <button
+                        onClick={() => onOpenPomodoro(slot)}
+                        className="p-1.5 rounded text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+                        title="Start focus timer for this session"
+                      >
+                        <Play size={13} fill="currentColor" />
+                      </button>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          <div className="pt-2 flex justify-end">
             <button
               onClick={() => setTab('routine')}
-              className="text-xs font-bold text-indigo-500 hover:text-indigo-600 transition-colors flex items-center gap-1 cursor-pointer"
+              className="text-xs text-[var(--text-muted)] hover:text-white flex items-center gap-1 transition-colors cursor-pointer"
             >
-              Manage Routine <ArrowRight size={14} />
+              <span>Manage full 7-day schedule</span>
+              <ArrowRight size={12} />
             </button>
           </div>
+        </section>
 
-          <Timeline
-            slots={todaySlots}
-            activeSlotId={activeSlot?.id}
-            completedSlots={completedSlots}
-            onToggleDone={toggleSlotDone}
-            canEdit={false}
-          />
-        </div>
-
-        {/* Right 1 Col: Urgent Tasks & Subjects Quick Access */}
-        <div className="space-y-6">
-          {/* Quick Task List */}
-          <div className="glass-panel p-5 rounded-3xl space-y-4">
+        {/* Right 1 Col: Urgent Tasks & CST Subjects */}
+        <section className="space-y-6">
+          {/* Urgent Tasks */}
+          <div className="clean-card p-4 space-y-3">
             <div className="flex items-center justify-between">
-              <h4 className="font-extrabold text-base text-slate-900 dark:text-white">
-                Urgent Tasks
-              </h4>
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                Target Study Tasks
+              </h3>
               <button
                 onClick={() => setTab('tasks')}
-                className="text-xs font-bold text-indigo-500 hover:underline cursor-pointer"
+                className="text-[11px] text-[var(--text-subtle)] hover:text-white"
               >
-                View All ({tasks.length})
+                View all ({tasks.length})
               </button>
             </div>
 
-            {pendingTasks.length === 0 ? (
-              <p className="text-xs text-slate-500 dark:text-slate-400 py-4 text-center">
-                No pending tasks. You are all caught up! 🎉
-              </p>
-            ) : (
-              <div className="space-y-2.5">
-                {pendingTasks.map((t) => (
+            <div className="space-y-2">
+              {pendingTasks.length === 0 ? (
+                <div className="text-xs text-[var(--text-muted)] py-4 text-center">
+                  All tasks completed! Enjoy your day.
+                </div>
+              ) : (
+                pendingTasks.map((task) => (
                   <div
-                    key={t.id}
-                    className="p-3 rounded-2xl glass-card flex items-center justify-between gap-3 text-xs"
+                    key={task.id}
+                    className="p-2.5 rounded-lg border border-[var(--surface-border)] bg-[var(--bg-base)] flex items-center justify-between gap-2"
                   >
-                    <div className="min-w-0">
-                      <div className="font-bold text-slate-900 dark:text-white truncate">
-                        {t.title}
-                      </div>
-                      <span className="text-[10px] text-slate-500 dark:text-slate-400">
-                        {t.subjectName} • {t.priority}
+                    <div className="flex items-center gap-2 min-w-0">
+                      <button
+                        onClick={() => toggleTaskStatus(task.id)}
+                        className="text-[var(--text-muted)] hover:text-white cursor-pointer"
+                      >
+                        <Circle size={14} />
+                      </button>
+                      <span className="text-xs text-[var(--text-main)] truncate">
+                        {task.title}
                       </span>
                     </div>
+
                     <button
-                      onClick={() => updateTask(t.id, { status: 'Completed' })}
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-emerald-500 hover:bg-emerald-500/10 transition-all cursor-pointer flex-shrink-0"
-                      title="Mark Complete"
+                      onClick={() => onOpenPomodoro(task)}
+                      className="text-[var(--text-muted)] hover:text-white p-1 cursor-pointer"
+                      title="Focus on this task"
                     >
-                      <CheckCircle2 size={18} />
+                      <Play size={11} fill="currentColor" />
                     </button>
                   </div>
-                ))}
-              </div>
-            )}
-
-            <button
-              onClick={() => setTab('tasks')}
-              className="w-full py-2.5 rounded-xl border border-dashed border-slate-300 dark:border-white/10 text-xs font-bold text-slate-500 dark:text-slate-400 hover:border-indigo-500 hover:text-indigo-500 transition-all cursor-pointer flex items-center justify-center gap-1.5"
-            >
-              <Plus size={15} /> Add New Task
-            </button>
+                ))
+              )}
+            </div>
           </div>
 
-          {/* Subjects Overview */}
-          <div className="glass-panel p-5 rounded-3xl space-y-4">
+          {/* CST 4th Semester Subjects */}
+          <div className="clean-card p-4 space-y-3">
             <div className="flex items-center justify-between">
-              <h4 className="font-extrabold text-base text-slate-900 dark:text-white">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
                 Semester 4 Subjects
-              </h4>
+              </h3>
               <button
                 onClick={() => setTab('subjects')}
-                className="text-xs font-bold text-indigo-500 hover:underline cursor-pointer"
+                className="text-[11px] text-[var(--text-subtle)] hover:text-white"
               >
                 Manage
               </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5">
-              {subjects.slice(0, 6).map((sub) => (
+            <div className="grid grid-cols-2 gap-2">
+              {subjects.map((sub) => (
                 <div
                   key={sub.id}
-                  className="p-2.5 rounded-2xl glass-card flex items-center gap-2 text-xs"
-                  style={{ borderLeft: `3px solid ${sub.color}` }}
+                  className="p-2 rounded-lg border border-[var(--surface-border)] bg-[var(--bg-base)] text-xs"
                 >
-                  <span className="text-base">{sub.icon || '📚'}</span>
-                  <div className="min-w-0">
-                    <span className="font-bold block truncate text-slate-900 dark:text-white">
-                      {sub.code || sub.name}
-                    </span>
-                    <span className="text-[10px] text-slate-400 block truncate">
-                      {sub.name}
-                    </span>
+                  <div className="font-mono text-[10px] font-bold text-white/70">
+                    {sub.code}
+                  </div>
+                  <div className="font-medium text-[var(--text-main)] truncate text-[11px] mt-0.5">
+                    {sub.name}
                   </div>
                 </div>
               ))}
             </div>
           </div>
-        </div>
+        </section>
       </div>
     </div>
   );

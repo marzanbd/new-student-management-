@@ -1,25 +1,4 @@
-import { useState, useEffect } from 'react';
-import { auth, db } from '../firebase';
-import {
-  onAuthStateChanged,
-  signInWithPopup,
-  GoogleAuthProvider,
-  signInWithEmailAndPassword,
-  createUserWithEmailAndPassword,
-  signOut,
-  updateProfile
-} from 'firebase/auth';
-import {
-  doc,
-  setDoc,
-  collection,
-  onSnapshot,
-  query,
-  orderBy,
-  addDoc,
-  updateDoc,
-  deleteDoc
-} from 'firebase/firestore';
+import { useState, useEffect, useCallback } from 'react';
 import {
   DEFAULT_SUBJECTS,
   DEFAULT_WEEKLY_ROUTINE,
@@ -31,12 +10,13 @@ import {
 import { RoutineContext } from './RoutineContextInstance';
 
 export function RoutineProvider({ children }) {
-  const [user, setUser] = useState(null);
-  const [authLoading, setAuthLoading] = useState(true);
-
   // Theme: dark / light
   const [theme, setTheme] = useState(() => {
-    return localStorage.getItem('routine_theme') || 'dark';
+    try {
+      return localStorage.getItem('routine_theme') || 'dark';
+    } catch {
+      return 'dark';
+    }
   });
 
   // Active Day in Routine View: 'sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri'
@@ -45,7 +25,24 @@ export function RoutineProvider({ children }) {
     return dayMap[new Date().getDay()] || 'sat';
   });
 
-  // Subjects
+  // Student Profile Settings
+  const [profile, setProfile] = useState(() => {
+    try {
+      const cached = localStorage.getItem('student_profile');
+      if (cached) return JSON.parse(cached);
+    } catch {
+      localStorage.removeItem('student_profile');
+    }
+    return {
+      name: 'Polytechnic Student',
+      department: 'Computer Science & Technology (CST)',
+      semester: '4th Semester',
+      targetGpa: '3.80',
+      dailyGoalMinutes: 300 // 5 hours
+    };
+  });
+
+  // Subjects List
   const [subjects, setSubjects] = useState(() => {
     try {
       const cached = localStorage.getItem('cached_subjects');
@@ -61,13 +58,13 @@ export function RoutineProvider({ children }) {
     return DEFAULT_SUBJECTS;
   });
 
-  // Routine schedule
+  // 7-Day Weekly Schedule
   const [weeklyRoutine, setWeeklyRoutine] = useState(() => {
     try {
       const cached = localStorage.getItem('cached_routine');
       if (cached) {
         const parsed = JSON.parse(cached);
-        if (parsed && parsed.sat && Array.isArray(parsed.sat) && parsed.sat.length > 0 && parsed.sat[0]?.start) {
+        if (parsed && parsed.sat && Array.isArray(parsed.sat) && parsed.sat.length > 0) {
           return parsed;
         }
       }
@@ -77,530 +74,367 @@ export function RoutineProvider({ children }) {
     return DEFAULT_WEEKLY_ROUTINE;
   });
 
-  // Tasks
+  // Tasks Backlog
   const [tasks, setTasks] = useState(() => {
     try {
       const cached = localStorage.getItem('cached_tasks');
-      return cached ? JSON.parse(cached) : [];
+      if (cached) return JSON.parse(cached);
     } catch {
       localStorage.removeItem('cached_tasks');
-      return [];
     }
+    return [
+      {
+        id: 'task-init-1',
+        title: 'Solve Math 2 Calculus Exercise 3.2',
+        subjectId: 'sub-1',
+        priority: 'urgent',
+        status: 'pending',
+        dueDate: 'Today',
+        pomodorosCompleted: 1,
+        pomodorosEstimated: 3
+      },
+      {
+        id: 'task-init-2',
+        title: 'Practice Java OOP: Polymorphism & Interfaces',
+        subjectId: 'sub-2',
+        priority: 'high',
+        status: 'pending',
+        dueDate: 'Tomorrow',
+        pomodorosCompleted: 0,
+        pomodorosEstimated: 2
+      },
+      {
+        id: 'task-init-3',
+        title: 'Configure n8n Webhook Workflow for Study Notes',
+        subjectId: 'sub-4',
+        priority: 'medium',
+        status: 'pending',
+        dueDate: 'This Week',
+        pomodorosCompleted: 0,
+        pomodorosEstimated: 2
+      }
+    ];
   });
 
-  // Today completed routine slot IDs
+  // Completed Routine Slots for Today
   const todayDateStr = new Date().toISOString().split('T')[0];
   const [completedSlots, setCompletedSlots] = useState(() => {
     try {
       const cached = localStorage.getItem(`cached_completed_${todayDateStr}`);
-      return cached ? JSON.parse(cached) : [];
+      if (cached) return JSON.parse(cached);
     } catch {
-      return [];
+      localStorage.removeItem(`cached_completed_${todayDateStr}`);
+    }
+    return [];
+  });
+
+  // Daily focus minutes tracked
+  const [todayFocusMinutes, setTodayFocusMinutes] = useState(() => {
+    try {
+      const cached = localStorage.getItem(`cached_focus_${todayDateStr}`);
+      return cached ? parseInt(cached, 10) : 45;
+    } catch {
+      return 45;
     }
   });
 
-  // Daily target goal (in focus hours or tasks)
-  const [dailyGoal, setDailyGoal] = useState(5);
-  const [todayFocusMinutes, setTodayFocusMinutes] = useState(0);
-
-  // Toast notifications
+  // Notifications (Toast)
   const [toasts, setToasts] = useState([]);
-  const showToast = (message, type = 'info') => {
+  const showToast = useCallback((message, type = 'info') => {
     const id = Date.now() + Math.random();
-    setToasts(prev => [...prev, { id, message, type }]);
+    setToasts((prev) => [...prev, { id, message, type }]);
     setTimeout(() => {
-      setToasts(prev => prev.filter(t => t.id !== id));
-    }, 4000);
-  };
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 3500);
+  }, []);
 
-  // Sync theme to document element
+  const removeToast = useCallback((id) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  // Synchronize HTML Theme Class
   useEffect(() => {
-    localStorage.setItem('routine_theme', theme);
     document.documentElement.setAttribute('data-theme', theme);
+    document.documentElement.classList.remove('dark', 'light');
+    document.documentElement.classList.add(theme);
+    localStorage.setItem('routine_theme', theme);
   }, [theme]);
 
-  // Auth listener & Firestore sync
-  useEffect(() => {
-    let unsubSubjects = () => {};
-    let unsubRoutine = () => {};
-    let unsubTasks = () => {};
-    let unsubProgress = () => {};
-    let unsubSettings = () => {};
+  // Persist Profile
+  const updateProfile = (updatedFields) => {
+    const next = { ...profile, ...updatedFields };
+    setProfile(next);
+    localStorage.setItem('student_profile', JSON.stringify(next));
+    showToast('Profile settings saved', 'success');
+  };
 
-    const unsubAuth = onAuthStateChanged(auth, async (currentUser) => {
-      setUser(currentUser);
-      setAuthLoading(false);
+  // Persist Subjects
+  const addSubject = (newSub) => {
+    const item = {
+      id: `sub-${Date.now()}`,
+      name: newSub.name.trim(),
+      code: (newSub.code || 'CST').toUpperCase().trim(),
+      color: newSub.color || '#e2e8f0',
+      icon: newSub.icon || '📖'
+    };
+    const updated = [...subjects, item];
+    setSubjects(updated);
+    localStorage.setItem('cached_subjects', JSON.stringify(updated));
+    showToast(`Subject "${item.name}" created`, 'success');
+  };
 
-      if (currentUser) {
-        const uid = currentUser.uid;
-        try {
-          // 1. Sync / Listen to Subjects
-          const subjectsRef = doc(db, 'users', uid, 'data', 'subjects');
-          unsubSubjects = onSnapshot(subjectsRef, (docSnap) => {
-            if (docSnap.exists() && docSnap.data().list) {
-              setSubjects(docSnap.data().list);
-              localStorage.setItem('cached_subjects', JSON.stringify(docSnap.data().list));
-            } else {
-              setDoc(subjectsRef, { list: DEFAULT_SUBJECTS }, { merge: true });
-            }
-          }, (err) => console.warn('Firestore subjects listener:', err));
+  const updateSubject = (id, updatedFields) => {
+    const updated = subjects.map((sub) => (sub.id === id ? { ...sub, ...updatedFields } : sub));
+    setSubjects(updated);
+    localStorage.setItem('cached_subjects', JSON.stringify(updated));
+    showToast('Subject updated successfully', 'success');
+  };
 
-          // 2. Sync / Listen to Routine
-          const routineRef = doc(db, 'users', uid, 'data', 'routine');
-          unsubRoutine = onSnapshot(routineRef, (docSnap) => {
-            if (docSnap.exists() && docSnap.data().schedule) {
-              setWeeklyRoutine(docSnap.data().schedule);
-              localStorage.setItem('cached_routine', JSON.stringify(docSnap.data().schedule));
-            } else {
-              setDoc(routineRef, { schedule: DEFAULT_WEEKLY_ROUTINE }, { merge: true });
-            }
-          }, (err) => console.warn('Firestore routine listener:', err));
+  const deleteSubject = (id) => {
+    const updated = subjects.filter((sub) => sub.id !== id);
+    setSubjects(updated);
+    localStorage.setItem('cached_subjects', JSON.stringify(updated));
+    showToast('Subject removed', 'info');
+  };
 
-          // 3. Sync / Listen to Tasks
-          const tasksQuery = query(collection(db, 'users', uid, 'tasks'), orderBy('createdAt', 'desc'));
-          unsubTasks = onSnapshot(tasksQuery, (querySnap) => {
-            const taskList = querySnap.docs.map(d => ({ id: d.id, ...d.data() }));
-            setTasks(taskList);
-            localStorage.setItem('cached_tasks', JSON.stringify(taskList));
-          }, (err) => console.warn('Firestore tasks listener:', err));
-
-          // 4. Sync Today's Completed Slots
-          const progressRef = doc(db, 'users', uid, 'progress', todayDateStr);
-          unsubProgress = onSnapshot(progressRef, (docSnap) => {
-            if (docSnap.exists() && docSnap.data().completed) {
-              setCompletedSlots(docSnap.data().completed);
-              localStorage.setItem(`cached_completed_${todayDateStr}`, JSON.stringify(docSnap.data().completed));
-            }
-          }, (err) => console.warn('Firestore progress listener:', err));
-
-          // 5. Settings / Profile (Daily goal)
-          const settingsRef = doc(db, 'users', uid, 'data', 'settings');
-          unsubSettings = onSnapshot(settingsRef, (docSnap) => {
-            if (docSnap.exists()) {
-              const data = docSnap.data();
-              if (data.dailyGoal) setDailyGoal(data.dailyGoal);
-              if (data.theme) setTheme(data.theme);
-            }
-          }, (err) => console.warn('Firestore settings listener:', err));
-
-        } catch (error) {
-          console.error('Error attaching Firestore listeners:', error);
-        }
-      } else {
-        unsubSubjects();
-        unsubRoutine();
-        unsubTasks();
-        unsubProgress();
-        unsubSettings();
-      }
+  // Routine Slots Management
+  const addRoutineSlot = (dayKey, slot) => {
+    const newSlot = {
+      ...slot,
+      id: `slot-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`
+    };
+    const currentList = weeklyRoutine[dayKey] || [];
+    const updatedDayList = [...currentList, newSlot].sort((a, b) => {
+      const aStart = a?.start || '00:00';
+      const bStart = b?.start || '00:00';
+      return aStart.localeCompare(bStart);
     });
 
-    return () => {
-      unsubAuth();
-      unsubSubjects();
-      unsubRoutine();
-      unsubTasks();
-      unsubProgress();
-      unsubSettings();
-    };
-  }, [todayDateStr]);
-
-  // Auth actions
-  const loginWithGoogle = async () => {
-    try {
-      const provider = new GoogleAuthProvider();
-      const res = await signInWithPopup(auth, provider);
-      showToast(`Welcome, ${res.user.displayName || 'Student'}!`, 'success');
-      return { success: true };
-    } catch (err) {
-      console.error('Google Sign In Error:', err);
-      showToast(err.message || 'Google sign in failed', 'danger');
-      return { success: false, error: err.message };
-    }
-  };
-
-  const loginWithEmail = async (email, password) => {
-    try {
-      await signInWithEmailAndPassword(auth, email, password);
-      showToast('Logged in successfully!', 'success');
-      return { success: true };
-    } catch (err) {
-      let msg = err.message;
-      if (err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password') {
-        msg = 'Invalid email or password.';
-      } else if (err.code === 'auth/user-not-found') {
-        msg = 'No account found with this email.';
-      }
-      showToast(msg, 'danger');
-      return { success: false, error: msg };
-    }
-  };
-
-  const signupWithEmail = async (email, password, displayName) => {
-    try {
-      const cred = await createUserWithEmailAndPassword(auth, email, password);
-      if (displayName && cred.user) {
-        await updateProfile(cred.user, { displayName });
-      }
-      showToast('Account created successfully!', 'success');
-      return { success: true };
-    } catch (err) {
-      let msg = err.message;
-      if (err.code === 'auth/email-already-in-use') {
-        msg = 'This email is already registered. Please log in.';
-      } else if (err.code === 'auth/weak-password') {
-        msg = 'Password should be at least 6 characters.';
-      }
-      showToast(msg, 'danger');
-      return { success: false, error: msg };
-    }
-  };
-
-  const logoutUser = async () => {
-    try {
-      await signOut(auth);
-      showToast('Logged out successfully', 'info');
-    } catch {
-      showToast('Error logging out', 'danger');
-    }
-  };
-
-  // SUBJECT ACTIONS
-  const addSubject = async (newSub) => {
-    const subjectItem = {
-      id: 'sub-' + Date.now(),
-      name: newSub.name.trim(),
-      code: newSub.code?.trim() || newSub.name.slice(0, 4).toUpperCase(),
-      color: newSub.color || '#3b82f6',
-      icon: newSub.icon || '📚'
-    };
-
-    const updated = [...subjects, subjectItem];
-    setSubjects(updated);
-    localStorage.setItem('cached_subjects', JSON.stringify(updated));
-
-    if (user) {
-      try {
-        await setDoc(doc(db, 'users', user.uid, 'data', 'subjects'), { list: updated }, { merge: true });
-      } catch (err) {
-        console.error('Firestore save subject error:', err);
-      }
-    }
-    showToast(`Subject "${subjectItem.name}" added`, 'success');
-  };
-
-  const removeSubject = async (subId) => {
-    const subToRemove = subjects.find(s => s.id === subId);
-    const updated = subjects.filter(s => s.id !== subId);
-    setSubjects(updated);
-    localStorage.setItem('cached_subjects', JSON.stringify(updated));
-
-    if (user) {
-      try {
-        await setDoc(doc(db, 'users', user.uid, 'data', 'subjects'), { list: updated }, { merge: true });
-      } catch (err) {
-        console.error('Firestore remove subject error:', err);
-      }
-    }
-    showToast(`Removed "${subToRemove?.name || 'Subject'}"`, 'info');
-  };
-
-  const updateSubject = async (updatedSub) => {
-    const updated = subjects.map(s => s.id === updatedSub.id ? updatedSub : s);
-    setSubjects(updated);
-    localStorage.setItem('cached_subjects', JSON.stringify(updated));
-
-    if (user) {
-      try {
-        await setDoc(doc(db, 'users', user.uid, 'data', 'subjects'), { list: updated }, { merge: true });
-      } catch (err) {
-        console.error('Firestore update subject error:', err);
-      }
-    }
-    showToast(`Updated "${updatedSub.name}"`, 'success');
-  };
-
-  // ROUTINE ACTIONS
-  const addRoutineSlot = async (dayId, newSlot) => {
-    const slot = {
-      id: 'slot-' + Date.now(),
-      start: newSlot.start || '08:00',
-      end: newSlot.end || '09:00',
-      title: newSlot.title || 'New Class',
-      category: newSlot.category || 'study',
-      subjectId: newSlot.subjectId || null
-    };
-
-    const daySlots = weeklyRoutine[dayId] ? [...weeklyRoutine[dayId], slot] : [slot];
-    daySlots.sort((a, b) => a.start.localeCompare(b.start));
-
-    const updated = {
+    const updatedRoutine = {
       ...weeklyRoutine,
-      [dayId]: daySlots
+      [dayKey]: updatedDayList
     };
 
-    setWeeklyRoutine(updated);
-    localStorage.setItem('cached_routine', JSON.stringify(updated));
-
-    if (user) {
-      try {
-        await setDoc(doc(db, 'users', user.uid, 'data', 'routine'), { schedule: updated }, { merge: true });
-      } catch (err) {
-        console.error('Firestore add slot error:', err);
-      }
-    }
-    showToast('Routine slot added', 'success');
+    setWeeklyRoutine(updatedRoutine);
+    localStorage.setItem('cached_routine', JSON.stringify(updatedRoutine));
+    showToast('Schedule slot added', 'success');
   };
 
-  const updateRoutineSlot = async (dayId, updatedSlot) => {
-    if (!weeklyRoutine[dayId]) return;
+  const updateRoutineSlot = (dayKey, slotId, updatedFields) => {
+    const currentList = weeklyRoutine[dayKey] || [];
+    const updatedDayList = currentList.map((slot) =>
+      slot.id === slotId ? { ...slot, ...updatedFields } : slot
+    ).sort((a, b) => {
+      const aStart = a?.start || '00:00';
+      const bStart = b?.start || '00:00';
+      return aStart.localeCompare(bStart);
+    });
 
-    const daySlots = weeklyRoutine[dayId].map(slot =>
-      slot.id === updatedSlot.id ? updatedSlot : slot
-    );
-    daySlots.sort((a, b) => a.start.localeCompare(b.start));
-
-    const updated = {
+    const updatedRoutine = {
       ...weeklyRoutine,
-      [dayId]: daySlots
+      [dayKey]: updatedDayList
     };
 
-    setWeeklyRoutine(updated);
-    localStorage.setItem('cached_routine', JSON.stringify(updated));
-
-    if (user) {
-      try {
-        await setDoc(doc(db, 'users', user.uid, 'data', 'routine'), { schedule: updated }, { merge: true });
-      } catch (err) {
-        console.error('Firestore update slot error:', err);
-      }
-    }
+    setWeeklyRoutine(updatedRoutine);
+    localStorage.setItem('cached_routine', JSON.stringify(updatedRoutine));
     showToast('Slot updated', 'success');
   };
 
-  const deleteRoutineSlot = async (dayId, slotId) => {
-    if (!weeklyRoutine[dayId]) return;
+  const deleteRoutineSlot = (dayKey, slotId) => {
+    const currentList = weeklyRoutine[dayKey] || [];
+    const updatedDayList = currentList.filter((slot) => slot.id !== slotId);
 
-    const daySlots = weeklyRoutine[dayId].filter(slot => slot.id !== slotId);
-    const updated = {
+    const updatedRoutine = {
       ...weeklyRoutine,
-      [dayId]: daySlots
+      [dayKey]: updatedDayList
     };
 
-    setWeeklyRoutine(updated);
-    localStorage.setItem('cached_routine', JSON.stringify(updated));
-
-    if (user) {
-      try {
-        await setDoc(doc(db, 'users', user.uid, 'data', 'routine'), { schedule: updated }, { merge: true });
-      } catch (err) {
-        console.error('Firestore delete slot error:', err);
-      }
-    }
+    setWeeklyRoutine(updatedRoutine);
+    localStorage.setItem('cached_routine', JSON.stringify(updatedRoutine));
     showToast('Slot deleted', 'info');
   };
 
-  // Toggle routine slot completion for today
-  const toggleSlotDone = async (slotId) => {
+  // Toggle slot completion for today
+  const toggleSlotCompleted = (slotId) => {
     const isCompleted = completedSlots.includes(slotId);
-    const updated = isCompleted
-      ? completedSlots.filter(id => id !== slotId)
-      : [...completedSlots, slotId];
-
+    let updated;
+    if (isCompleted) {
+      updated = completedSlots.filter((id) => id !== slotId);
+      showToast('Marked slot as incomplete', 'info');
+    } else {
+      updated = [...completedSlots, slotId];
+      showToast('Completed! Great progress!', 'success');
+    }
     setCompletedSlots(updated);
     localStorage.setItem(`cached_completed_${todayDateStr}`, JSON.stringify(updated));
-
-    if (user) {
-      try {
-        await setDoc(doc(db, 'users', user.uid, 'progress', todayDateStr), {
-          completed: updated,
-          date: todayDateStr,
-          lastUpdated: new Date().toISOString()
-        }, { merge: true });
-      } catch (err) {
-        console.error('Firestore toggle progress error:', err);
-      }
-    }
   };
 
-  // Apply preset to a specific day (college, normal, weekend)
-  const applyDayPreset = async (dayId, presetType) => {
-    let slots = NORMAL_DAY_SLOTS;
-    if (presetType === 'college') slots = COLLEGE_DAY_SLOTS;
-    if (presetType === 'weekend') slots = WEEKEND_DAY_SLOTS;
+  // Apply Predefined Template to Active Day
+  const applyPresetToDay = (dayKey, presetType) => {
+    let templateSlots;
+    if (presetType === 'college') {
+      templateSlots = COLLEGE_DAY_SLOTS;
+    } else if (presetType === 'weekend') {
+      templateSlots = WEEKEND_DAY_SLOTS;
+    } else {
+      templateSlots = NORMAL_DAY_SLOTS;
+    }
 
-    const updated = {
+    const updatedRoutine = {
       ...weeklyRoutine,
-      [dayId]: slots
+      [dayKey]: templateSlots
     };
 
-    setWeeklyRoutine(updated);
-    localStorage.setItem('cached_routine', JSON.stringify(updated));
-
-    if (user) {
-      try {
-        await setDoc(doc(db, 'users', user.uid, 'data', 'routine'), { schedule: updated }, { merge: true });
-      } catch (err) {
-        console.error('Firestore apply preset error:', err);
-      }
-    }
-    showToast(`Applied ${presetType === 'college' ? 'কলেজ-ডে' : presetType === 'weekend' ? 'উইকেন্ড' : 'নরমাল ডে'} to this day`, 'success');
+    setWeeklyRoutine(updatedRoutine);
+    localStorage.setItem('cached_routine', JSON.stringify(updatedRoutine));
+    showToast(`Applied ${presetType.toUpperCase()} template to ${dayKey.toUpperCase()}`, 'success');
   };
 
-  // Reset/Load user's personal routine & subjects
-  const loadPersonalSchedule = async () => {
+  // Reset entire schedule to clean CST 4th Semester default
+  const resetToDefaultRoutine = () => {
     setSubjects(DEFAULT_SUBJECTS);
     setWeeklyRoutine(DEFAULT_WEEKLY_ROUTINE);
     localStorage.setItem('cached_subjects', JSON.stringify(DEFAULT_SUBJECTS));
     localStorage.setItem('cached_routine', JSON.stringify(DEFAULT_WEEKLY_ROUTINE));
-
-    if (user) {
-      try {
-        await setDoc(doc(db, 'users', user.uid, 'data', 'subjects'), { list: DEFAULT_SUBJECTS });
-        await setDoc(doc(db, 'users', user.uid, 'data', 'routine'), { schedule: DEFAULT_WEEKLY_ROUTINE });
-      } catch (err) {
-        console.error('Firestore personal schedule save error:', err);
-      }
-    }
-    showToast('আপনার পার্সোনাল রুটিন ও বিষয়সমূহ সফলভাবে লোড হয়েছে!', 'success');
+    showToast('Reset schedule to CST 4th Semester baseline', 'info');
   };
 
-  // Reset entire routine to defaults
-  const resetToDefaultRoutine = async () => {
-    if (window.confirm('আপনার পার্সোনাল রুটিন ও ৮টি বিষয়ে রিসেট করবেন?')) {
-      await loadPersonalSchedule();
-    }
-  };
-
-  // TASK ACTIONS
-  const addTask = async (newTask) => {
-    const taskData = {
-      title: newTask.title.trim(),
-      subjectId: newTask.subjectId || null,
-      subjectName: newTask.subjectName || 'General',
-      priority: newTask.priority || 'Medium',
-      dueDate: newTask.dueDate || '',
-      status: 'Pending',
-      timeSpent: 0,
-      notes: newTask.notes || '',
+  // Tasks Management
+  const addTask = (taskData) => {
+    const newTask = {
+      id: `task-${Date.now()}`,
+      title: taskData.title.trim(),
+      subjectId: taskData.subjectId || null,
+      priority: taskData.priority || 'medium',
+      status: 'pending',
+      dueDate: taskData.dueDate || 'Today',
+      pomodorosCompleted: 0,
+      pomodorosEstimated: Number(taskData.pomodorosEstimated) || 2,
       createdAt: new Date().toISOString()
     };
-
-    if (user) {
-      try {
-        await addDoc(collection(db, 'users', user.uid, 'tasks'), taskData);
-      } catch (err) {
-        console.error('Firestore add task error:', err);
-      }
-    } else {
-      const localTask = { id: 'task-' + Date.now(), ...taskData };
-      const updated = [localTask, ...tasks];
-      setTasks(updated);
-      localStorage.setItem('cached_tasks', JSON.stringify(updated));
-    }
+    const updated = [newTask, ...tasks];
+    setTasks(updated);
+    localStorage.setItem('cached_tasks', JSON.stringify(updated));
     showToast('Task added', 'success');
   };
 
-  const updateTask = async (taskId, updates) => {
-    if (user) {
-      try {
-        await updateDoc(doc(db, 'users', user.uid, 'tasks', taskId), updates);
-      } catch (err) {
-        console.error('Firestore update task error:', err);
-      }
-    } else {
-      const updated = tasks.map(t => t.id === taskId ? { ...t, ...updates } : t);
-      setTasks(updated);
-      localStorage.setItem('cached_tasks', JSON.stringify(updated));
-    }
+  const updateTask = (taskId, updatedFields) => {
+    const updated = tasks.map((t) => (t.id === taskId ? { ...t, ...updatedFields } : t));
+    setTasks(updated);
+    localStorage.setItem('cached_tasks', JSON.stringify(updated));
+    showToast('Task updated', 'success');
   };
 
-  const deleteTask = async (taskId) => {
-    if (user) {
-      try {
-        await deleteDoc(doc(db, 'users', user.uid, 'tasks', taskId));
-      } catch (err) {
-        console.error('Firestore delete task error:', err);
-      }
-    } else {
-      const updated = tasks.filter(t => t.id !== taskId);
-      setTasks(updated);
-      localStorage.setItem('cached_tasks', JSON.stringify(updated));
-    }
+  const deleteTask = (taskId) => {
+    const updated = tasks.filter((t) => t.id !== taskId);
+    setTasks(updated);
+    localStorage.setItem('cached_tasks', JSON.stringify(updated));
     showToast('Task deleted', 'info');
   };
 
-  // Pomodoro timer logging
-  const logPomodoroTime = async (taskId, minutesToAdd) => {
-    setTodayFocusMinutes(prev => prev + minutesToAdd);
-    if (taskId) {
-      const currentTask = tasks.find(t => t.id === taskId);
-      const newMinutes = (currentTask?.timeSpent || 0) + minutesToAdd;
-      await updateTask(taskId, {
-        timeSpent: newMinutes,
-        status: currentTask?.status === 'Pending' ? 'In Progress' : currentTask?.status
-      });
-    }
-    showToast(`Focused for ${minutesToAdd} minutes! Keep it up! 🎯`, 'success');
+  const toggleTaskStatus = (taskId) => {
+    const task = tasks.find((t) => t.id === taskId);
+    if (!task) return;
+    const newStatus = task.status === 'completed' ? 'pending' : 'completed';
+    updateTask(taskId, { status: newStatus });
   };
 
-  const saveDailyGoal = async (newGoal) => {
-    setDailyGoal(newGoal);
-    if (user) {
-      try {
-        await setDoc(doc(db, 'users', user.uid, 'data', 'settings'), { dailyGoal: newGoal }, { merge: true });
-      } catch (err) {
-        console.error('Firestore save goal error:', err);
+  // Add Focus Minutes (e.g. from Pomodoro sessions)
+  const addFocusMinutes = (mins) => {
+    const updated = todayFocusMinutes + mins;
+    setTodayFocusMinutes(updated);
+    localStorage.setItem(`cached_focus_${todayDateStr}`, updated.toString());
+    showToast(`Added +${mins} minutes of deep focus!`, 'success');
+  };
+
+  // Export Complete Routine as JSON File
+  const exportRoutineBackup = () => {
+    const data = {
+      version: '2.0-cst4',
+      exportDate: new Date().toISOString(),
+      profile,
+      subjects,
+      weeklyRoutine,
+      tasks
+    };
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `PolyRoutine-CST4-Backup-${todayDateStr}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showToast('Backup file downloaded successfully', 'success');
+  };
+
+  // Import Complete Routine from JSON File
+  const importRoutineBackup = (jsonData) => {
+    try {
+      if (!jsonData || typeof jsonData !== 'object') {
+        throw new Error('Invalid backup file');
       }
+      if (jsonData.subjects && Array.isArray(jsonData.subjects)) {
+        setSubjects(jsonData.subjects);
+        localStorage.setItem('cached_subjects', JSON.stringify(jsonData.subjects));
+      }
+      if (jsonData.weeklyRoutine && jsonData.weeklyRoutine.sat) {
+        setWeeklyRoutine(jsonData.weeklyRoutine);
+        localStorage.setItem('cached_routine', JSON.stringify(jsonData.weeklyRoutine));
+      }
+      if (jsonData.tasks && Array.isArray(jsonData.tasks)) {
+        setTasks(jsonData.tasks);
+        localStorage.setItem('cached_tasks', JSON.stringify(jsonData.tasks));
+      }
+      if (jsonData.profile) {
+        setProfile(jsonData.profile);
+        localStorage.setItem('student_profile', JSON.stringify(jsonData.profile));
+      }
+      showToast('Schedule & data restored successfully!', 'success');
+      return true;
+    } catch (err) {
+      showToast('Error importing file: ' + err.message, 'error');
+      return false;
     }
-    showToast(`Daily goal updated to ${newGoal} tasks`, 'success');
   };
 
   return (
-    <RoutineContext.Provider value={{
-      user,
-      authLoading,
-      loginWithGoogle,
-      loginWithEmail,
-      signupWithEmail,
-      logoutUser,
-
-      theme,
-      setTheme,
-
-      activeDay,
-      setActiveDay,
-      DAYS_OF_WEEK,
-
-      subjects,
-      addSubject,
-      removeSubject,
-      updateSubject,
-
-      weeklyRoutine,
-      addRoutineSlot,
-      updateRoutineSlot,
-      deleteRoutineSlot,
-      resetToDefaultRoutine,
-      applyDayPreset,
-      loadPersonalSchedule,
-
-      completedSlots,
-      toggleSlotDone,
-
-      tasks,
-      addTask,
-      updateTask,
-      deleteTask,
-      logPomodoroTime,
-
-      dailyGoal,
-      saveDailyGoal,
-      todayFocusMinutes,
-
-      toasts,
-      showToast
-    }}>
+    <RoutineContext.Provider
+      value={{
+        theme,
+        setTheme,
+        activeDay,
+        setActiveDay,
+        profile,
+        updateProfile,
+        subjects,
+        addSubject,
+        updateSubject,
+        deleteSubject,
+        weeklyRoutine,
+        addRoutineSlot,
+        updateRoutineSlot,
+        deleteRoutineSlot,
+        completedSlots,
+        toggleSlotCompleted,
+        applyPresetToDay,
+        resetToDefaultRoutine,
+        tasks,
+        addTask,
+        updateTask,
+        deleteTask,
+        toggleTaskStatus,
+        todayFocusMinutes,
+        addFocusMinutes,
+        toasts,
+        showToast,
+        removeToast,
+        exportRoutineBackup,
+        importRoutineBackup,
+        DAYS_OF_WEEK
+      }}
+    >
       {children}
     </RoutineContext.Provider>
   );

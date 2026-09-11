@@ -1,18 +1,16 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useRoutine } from '../context/useRoutine';
 import {
-  Calendar,
   Plus,
+  Trash2,
+  Edit2,
+  Clock,
   RotateCcw,
-  Save,
-  X,
-  Tag,
-  GraduationCap,
-  BookOpen,
-  Sparkles
+  Sparkles,
+  School,
+  Coffee,
+  Code
 } from 'lucide-react';
-import Timeline from '../components/Timeline';
-import { CATEGORIES } from '../data/defaultData';
 
 export default function RoutineEditor() {
   const {
@@ -20,10 +18,8 @@ export default function RoutineEditor() {
     addRoutineSlot,
     updateRoutineSlot,
     deleteRoutineSlot,
-    applyDayPreset,
-    loadPersonalSchedule,
-    completedSlots,
-    toggleSlotDone,
+    applyPresetToDay,
+    resetToDefaultRoutine,
     subjects,
     activeDay,
     setActiveDay,
@@ -31,311 +27,320 @@ export default function RoutineEditor() {
   } = useRoutine();
 
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingSlot, setEditingSlot] = useState(null);
-  const [filterCategory, setFilterCategory] = useState('all');
+  const [editingSlotId, setEditingSlotId] = useState(null);
 
-  // Form State
-  const [formData, setFormData] = useState({
-    title: '',
-    start: '08:00',
-    end: '09:00',
-    category: 'study',
-    subjectId: ''
-  });
+  const [slotTitle, setSlotTitle] = useState('');
+  const [slotStart, setSlotStart] = useState('08:00');
+  const [slotEnd, setSlotEnd] = useState('09:00');
+  const [slotCategory, setSlotCategory] = useState('study');
+  const [slotSubjectId, setSlotSubjectId] = useState('');
 
-  const daySlots = weeklyRoutine[activeDay] || [];
-  const currentDayInfo = DAYS_OF_WEEK.find(d => d.id === activeDay);
+  // Active day schedule
+  const currentSlots = useMemo(() => {
+    const raw = weeklyRoutine[activeDay] || [];
+    return [...raw].sort((a, b) => {
+      const aStart = a?.start || '00:00';
+      const bStart = b?.start || '00:00';
+      return aStart.localeCompare(bStart);
+    });
+  }, [weeklyRoutine, activeDay]);
+
+  const activeDayObj = DAYS_OF_WEEK.find((d) => d.id === activeDay);
 
   const handleOpenAdd = () => {
-    setEditingSlot(null);
-    setFormData({
-      title: '',
-      start: '08:00',
-      end: '09:00',
-      category: 'study',
-      subjectId: subjects[0]?.id || ''
-    });
+    setEditingSlotId(null);
+    setSlotTitle('');
+    setSlotStart('09:00');
+    setSlotEnd('10:00');
+    setSlotCategory('study');
+    setSlotSubjectId(subjects[0]?.id || '');
     setIsModalOpen(true);
   };
 
   const handleOpenEdit = (slot) => {
-    setEditingSlot(slot);
-    setFormData({
-      title: slot.title,
-      start: slot.start,
-      end: slot.end,
-      category: slot.category || 'study',
-      subjectId: slot.subjectId || ''
-    });
+    setEditingSlotId(slot.id);
+    setSlotTitle(slot.title);
+    setSlotStart(slot.start);
+    setSlotEnd(slot.end);
+    setSlotCategory(slot.category || 'study');
+    setSlotSubjectId(slot.subjectId || '');
     setIsModalOpen(true);
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmitModal = (e) => {
     e.preventDefault();
-    if (!formData.title.trim()) return;
+    if (!slotTitle.trim() || !slotStart || !slotEnd) return;
 
-    if (editingSlot) {
-      updateRoutineSlot(activeDay, {
-        ...editingSlot,
-        ...formData
-      });
+    const slotPayload = {
+      title: slotTitle.trim(),
+      start: slotStart,
+      end: slotEnd,
+      category: slotCategory,
+      subjectId: slotSubjectId || null
+    };
+
+    if (editingSlotId) {
+      updateRoutineSlot(activeDay, editingSlotId, slotPayload);
     } else {
-      addRoutineSlot(activeDay, formData);
+      addRoutineSlot(activeDay, slotPayload);
     }
     setIsModalOpen(false);
   };
 
-  const handleDelete = (slotId) => {
-    if (window.confirm('Are you sure you want to remove this schedule slot?')) {
-      deleteRoutineSlot(activeDay, slotId);
-    }
-  };
-
-  // Filtered slots
-  const filteredSlots = filterCategory === 'all'
-    ? daySlots
-    : daySlots.filter(s => s.category === filterCategory);
-
   return (
-    <div className="space-y-6 pb-20 lg:pb-6 fade-in">
-      {/* ─── Header & Action Controls ─── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-2xl md:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
-            <Calendar size={28} className="text-indigo-500" />
-            Daily Routine & Timetable
-          </h2>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-            Java, OS Power User & Automation প্রতিদিন • Python উইকেন্ডে (শুক্র-শনি)
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2.5 flex-wrap">
-          <button
-            onClick={() => loadPersonalSchedule()}
-            className="btn-secondary text-xs cursor-pointer text-indigo-600 dark:text-indigo-400 border-indigo-500/30 hover:bg-indigo-500/10"
-            title="Load your exact 3 day presets and 8 subjects"
-          >
-            <RotateCcw size={14} /> আমার পার্সোনাল রুটিন লোড করুন
-          </button>
-          <button
-            onClick={handleOpenAdd}
-            className="btn-primary text-xs cursor-pointer"
-          >
-            <Plus size={16} /> Add Slot
-          </button>
-        </div>
-      </div>
-
-      {/* ─── Day Presets Banner ─── */}
-      <div className="p-4 rounded-3xl glass-panel bg-gradient-to-r from-indigo-500/10 via-purple-500/5 to-transparent border border-indigo-500/20">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+    <div className="space-y-6">
+      {/* Top Header & Preset Controls */}
+      <div className="clean-card p-5 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <span className="text-xs font-bold text-indigo-500 uppercase tracking-wider block">
-              Quick Day Presets for {currentDayInfo?.fullBangla}:
-            </span>
-            <span className="text-xs text-slate-500 dark:text-slate-400">
-              আজকের দিনে নিচের যে কোনো একটি শিডিউল টেমপ্লেট সেট করুন:
-            </span>
+            <h2 className="text-xl font-bold tracking-tight text-[var(--text-main)]">
+              Schedule & Timetable Editor
+            </h2>
+            <p className="text-xs text-[var(--text-muted)] mt-0.5">
+              Customize daily schedules or load 1-click templates for CST 4th Semester
+            </p>
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
             <button
-              onClick={() => applyDayPreset(activeDay, 'college')}
-              className="px-3.5 py-2 rounded-2xl text-xs font-bold bg-pink-500/15 hover:bg-pink-500/25 text-pink-600 dark:text-pink-400 border border-pink-500/30 transition-all cursor-pointer flex items-center gap-1.5"
+              onClick={handleOpenAdd}
+              className="btn-primary"
             >
-              <GraduationCap size={15} /> 🏫 কলেজ-ডে (১:৩০–৬:০০)
+              <Plus size={14} />
+              <span>Add Time Slot</span>
             </button>
+
             <button
-              onClick={() => applyDayPreset(activeDay, 'normal')}
-              className="px-3.5 py-2 rounded-2xl text-xs font-bold bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-600 dark:text-indigo-400 border border-indigo-500/30 transition-all cursor-pointer flex items-center gap-1.5"
+              onClick={resetToDefaultRoutine}
+              className="btn-secondary"
+              title="Reset entire schedule to CST 4th Semester baseline"
             >
-              <BookOpen size={15} /> 📖 নরমাল ডে (ফুল স্টাডি)
-            </button>
-            <button
-              onClick={() => applyDayPreset(activeDay, 'weekend')}
-              className="px-3.5 py-2 rounded-2xl text-xs font-bold bg-teal-500/15 hover:bg-teal-500/25 text-teal-600 dark:text-teal-400 border border-teal-500/30 transition-all cursor-pointer flex items-center gap-1.5"
-            >
-              <Sparkles size={15} /> 🚀 উইকেন্ড (+Python)
+              <RotateCcw size={13} />
+              <span>Reset Baseline</span>
             </button>
           </div>
         </div>
+
+        {/* 7 Days Tab Bar */}
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 border-t border-[var(--surface-border)] pt-3">
+          {DAYS_OF_WEEK.map((day) => {
+            const isActive = activeDay === day.id;
+            const slotCount = (weeklyRoutine[day.id] || []).length;
+            return (
+              <button
+                key={day.id}
+                onClick={() => setActiveDay(day.id)}
+                className={`px-3 py-2 rounded-lg text-xs font-medium transition-all shrink-0 cursor-pointer flex items-center gap-2 ${
+                  isActive
+                    ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-text)] font-semibold shadow-sm'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--surface-card)]'
+                }`}
+              >
+                <span>{day.name}</span>
+                <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${isActive ? 'bg-black/20 text-black dark:text-white' : 'bg-white/5 text-[var(--text-subtle)]'}`}>
+                  {slotCount}
+                </span>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      {/* ─── Day Selector Pills (শনিবার to শুক্রবার) ─── */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
-        {DAYS_OF_WEEK.map((day) => {
-          const isActive = activeDay === day.id;
-          const slotCount = (weeklyRoutine[day.id] || []).length;
-          return (
-            <button
-              key={day.id}
-              onClick={() => setActiveDay(day.id)}
-              className={`flex-shrink-0 flex flex-col items-center py-2.5 px-5 rounded-2xl transition-all cursor-pointer ${
-                isActive
-                  ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/30 scale-105 font-bold'
-                  : 'glass-panel text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-              }`}
-            >
-              <span className="text-sm font-bold">{day.bangla}</span>
-              <span className={`text-[10px] ${isActive ? 'text-indigo-100' : 'text-slate-400'}`}>
-                {day.english.slice(0, 3)} ({slotCount})
-              </span>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* ─── Filter & Stats Bar ─── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl glass-panel text-xs">
-        <div className="flex items-center gap-2">
-          <span className="font-bold text-slate-900 dark:text-white">
-            {currentDayInfo?.fullBangla} ({currentDayInfo?.english}):
-          </span>
-          <span className="text-slate-500 dark:text-slate-400">
-            {daySlots.length} Total Activities
-          </span>
+      {/* Quick Preset Buttons for Selected Day */}
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <div className="text-xs text-[var(--text-muted)] flex items-center gap-1.5">
+          <Sparkles size={13} />
+          <span>Apply Preset to <strong>{activeDayObj?.name}</strong>:</span>
         </div>
 
-        {/* Category filter */}
-        <div className="flex items-center gap-2">
-          <Tag size={14} className="text-slate-400" />
-          <select
-            value={filterCategory}
-            onChange={(e) => setFilterCategory(e.target.value)}
-            className="text-xs py-1.5 px-3"
+        <div className="flex items-center gap-2 flex-wrap">
+          <button
+            onClick={() => applyPresetToDay(activeDay, 'college')}
+            className="px-3 py-1.5 rounded-lg border border-[var(--surface-border)] bg-[var(--surface-card)] hover:border-white/30 text-xs font-medium flex items-center gap-1.5 cursor-pointer text-[var(--text-main)] transition-colors"
           >
-            <option value="all">All Categories</option>
-            {CATEGORIES.map(c => (
-              <option key={c.id} value={c.id}>{c.label}</option>
-            ))}
-          </select>
+            <School size={13} />
+            <span>College Day (1:30–6:00 PM)</span>
+          </button>
+
+          <button
+            onClick={() => applyPresetToDay(activeDay, 'normal')}
+            className="px-3 py-1.5 rounded-lg border border-[var(--surface-border)] bg-[var(--surface-card)] hover:border-white/30 text-xs font-medium flex items-center gap-1.5 cursor-pointer text-[var(--text-main)] transition-colors"
+          >
+            <Coffee size={13} />
+            <span>Normal Study Day</span>
+          </button>
+
+          <button
+            onClick={() => applyPresetToDay(activeDay, 'weekend')}
+            className="px-3 py-1.5 rounded-lg border border-[var(--surface-border)] bg-[var(--surface-card)] hover:border-white/30 text-xs font-medium flex items-center gap-1.5 cursor-pointer text-[var(--text-main)] transition-colors"
+          >
+            <Code size={13} />
+            <span>Weekend (Python & Projects)</span>
+          </button>
         </div>
       </div>
 
-      {/* ─── Slots Timeline ─── */}
-      <Timeline
-        slots={filteredSlots}
-        activeSlotId={null}
-        completedSlots={completedSlots}
-        onToggleDone={toggleSlotDone}
-        onEditSlot={handleOpenEdit}
-        onDeleteSlot={handleDelete}
-        canEdit={true}
-      />
+      {/* Slots List */}
+      <div className="space-y-2">
+        {currentSlots.length === 0 ? (
+          <div className="clean-card p-12 text-center text-xs text-[var(--text-muted)]">
+            No schedule slots found for {activeDayObj?.name}. Click "Add Time Slot" or choose a preset above.
+          </div>
+        ) : (
+          currentSlots.map((slot) => {
+            const subject = subjects.find((s) => s.id === slot.subjectId);
+            return (
+              <div
+                key={slot.id}
+                className="clean-card p-3 sm:p-3.5 flex items-center justify-between gap-3 group"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="font-mono text-xs text-[var(--text-muted)] w-28 shrink-0 flex items-center gap-1.5">
+                    <Clock size={12} />
+                    <span>{slot.start} – {slot.end}</span>
+                  </div>
 
-      {/* ─── Add / Edit Slot Modal ─── */}
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-xs font-semibold text-[var(--text-main)] truncate">
+                        {slot.title}
+                      </span>
+                      {subject && (
+                        <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-white/10 text-white border border-white/15">
+                          {subject.code}
+                        </span>
+                      )}
+                      <span className="text-[10px] text-[var(--text-subtle)] capitalize">
+                        {slot.category}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    onClick={() => handleOpenEdit(slot)}
+                    className="p-1.5 rounded text-[var(--text-muted)] hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                    title="Edit slot"
+                  >
+                    <Edit2 size={13} />
+                  </button>
+                  <button
+                    onClick={() => deleteRoutineSlot(activeDay, slot.id)}
+                    className="p-1.5 rounded text-[var(--text-muted)] hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                    title="Delete slot"
+                  >
+                    <Trash2 size={13} />
+                  </button>
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      {/* Add / Edit Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-md">
-          <div className="relative w-full max-w-lg p-6 md:p-8 rounded-3xl glass-panel bg-white/95 dark:bg-slate-950/90 border border-slate-200 dark:border-white/10 shadow-2xl animate-in fade-in zoom-in-95 duration-200">
-            <button
-              onClick={() => setIsModalOpen(false)}
-              className="absolute top-5 right-5 p-2 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-white transition-all cursor-pointer"
-            >
-              <X size={20} />
-            </button>
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="clean-card w-full max-w-md p-6 space-y-4 shadow-2xl bg-[var(--surface-card)]">
+            <h3 className="text-base font-bold text-[var(--text-main)]">
+              {editingSlotId ? 'Edit Schedule Slot' : `Add Slot to ${activeDayObj?.name}`}
+            </h3>
 
-            <div className="mb-6">
-              <h3 className="text-2xl font-black text-slate-900 dark:text-white">
-                {editingSlot ? 'Edit Routine Slot' : 'Add New Routine Slot'}
-              </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                For {currentDayInfo?.fullBangla} ({currentDayInfo?.english})
-              </p>
-            </div>
-
-            <form onSubmit={handleSubmit} className="space-y-4">
-              {/* Title */}
+            <form onSubmit={handleSubmitModal} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Title / Subject Activity *
+                <label className="block text-xs text-[var(--text-muted)] mb-1">
+                  Title or Activity Name
                 </label>
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Java Programming (একাডেমিক) or n8n Automation"
-                  value={formData.title}
-                  onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                  className="w-full"
+                  placeholder="e.g. Java Programming Practice"
+                  value={slotTitle}
+                  onChange={(e) => setSlotTitle(e.target.value)}
+                  className="input-minimal w-full"
                 />
               </div>
 
-              {/* Start & End Times */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Start Time *
+                  <label className="block text-xs text-[var(--text-muted)] mb-1">
+                    Start Time
                   </label>
                   <input
                     type="time"
                     required
-                    value={formData.start}
-                    onChange={(e) => setFormData({ ...formData, start: e.target.value })}
-                    className="w-full font-mono"
+                    value={slotStart}
+                    onChange={(e) => setSlotStart(e.target.value)}
+                    className="input-minimal w-full font-mono"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    End Time *
+                  <label className="block text-xs text-[var(--text-muted)] mb-1">
+                    End Time
                   </label>
                   <input
                     type="time"
                     required
-                    value={formData.end}
-                    onChange={(e) => setFormData({ ...formData, end: e.target.value })}
-                    className="w-full font-mono"
+                    value={slotEnd}
+                    onChange={(e) => setSlotEnd(e.target.value)}
+                    className="input-minimal w-full font-mono"
                   />
                 </div>
               </div>
 
-              {/* Category & Subject Selectors */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-xs text-[var(--text-muted)] mb-1">
                     Category
                   </label>
                   <select
-                    value={formData.category}
-                    onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                    className="w-full"
+                    value={slotCategory}
+                    onChange={(e) => setSlotCategory(e.target.value)}
+                    className="input-minimal w-full"
                   >
-                    {CATEGORIES.map(cat => (
-                      <option key={cat.id} value={cat.id}>{cat.label}</option>
-                    ))}
+                    <option value="study">Academic Study</option>
+                    <option value="skill">Practical Skill</option>
+                    <option value="college">College & Lab</option>
+                    <option value="meal">Meal & Snacks</option>
+                    <option value="break">Rest & Break</option>
+                    <option value="personal">Personal Routine</option>
+                    <option value="sleep">Sleep</option>
                   </select>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Link Subject (Optional)
+                  <label className="block text-xs text-[var(--text-muted)] mb-1">
+                    Associated Subject
                   </label>
                   <select
-                    value={formData.subjectId}
-                    onChange={(e) => setFormData({ ...formData, subjectId: e.target.value })}
-                    className="w-full"
+                    value={slotSubjectId}
+                    onChange={(e) => setSlotSubjectId(e.target.value)}
+                    className="input-minimal w-full"
                   >
-                    <option value="">-- No specific subject --</option>
-                    {subjects.map(s => (
-                      <option key={s.id} value={s.id}>{s.code} - {s.name}</option>
+                    <option value="">None / General</option>
+                    {subjects.map((sub) => (
+                      <option key={sub.id} value={sub.id}>
+                        {sub.code} — {sub.name}
+                      </option>
                     ))}
                   </select>
                 </div>
               </div>
 
-              {/* Buttons */}
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-200 dark:border-white/10">
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--surface-border)]">
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="btn-secondary text-xs cursor-pointer"
+                  className="btn-secondary"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="btn-primary text-xs cursor-pointer"
+                  className="btn-primary"
                 >
-                  <Save size={16} /> Save Slot
+                  {editingSlotId ? 'Save Changes' : 'Add to Schedule'}
                 </button>
               </div>
             </form>

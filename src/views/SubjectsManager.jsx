@@ -1,318 +1,183 @@
 import { useState } from 'react';
 import { useRoutine } from '../context/useRoutine';
-import {
-  BookOpen,
-  Plus,
-  Trash2,
-  Edit3,
-  Save,
-  X,
-  CalendarCheck,
-  CheckSquare
-} from 'lucide-react';
-
-const PRESET_COLORS = [
-  '#f43f5e', '#f97316', '#eab308', '#10b981', '#14b8a6',
-  '#06b6d4', '#3b82f6', '#6366f1', '#8b5cf6', '#a855f7',
-  '#ec4899', '#64748b'
-];
-
-const PRESET_ICONS = ['📚', '🐍', '💻', '⚡', '🔬', '📐', '⚗️', '🌐', '☕', '🛠️', '∫', '🎯'];
+import { Plus, Trash2, Edit2, Clock } from 'lucide-react';
 
 export default function SubjectsManager() {
-  const { subjects, addSubject, removeSubject, updateSubject, weeklyRoutine, tasks } = useRoutine();
+  const { subjects, addSubject, updateSubject, deleteSubject, weeklyRoutine } = useRoutine();
 
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingSub, setEditingSub] = useState(null);
+  const [editingId, setEditingId] = useState(null);
 
-  const [formData, setFormData] = useState({
-    name: '',
-    code: '',
-    color: '#3b82f6',
-    icon: '📚'
-  });
+  const [name, setName] = useState('');
+  const [code, setCode] = useState('');
+  const [color, setColor] = useState('#ffffff');
+  const [icon, setIcon] = useState('📖');
 
   const handleOpenAdd = () => {
-    setEditingSub(null);
-    setFormData({
-      name: '',
-      code: '',
-      color: PRESET_COLORS[Math.floor(Math.random() * PRESET_COLORS.length)],
-      icon: '📚'
-    });
+    setEditingId(null);
+    setName('');
+    setCode('');
+    setColor('#ffffff');
+    setIcon('📖');
     setIsModalOpen(true);
   };
 
   const handleOpenEdit = (sub) => {
-    setEditingSub(sub);
-    setFormData({
-      name: sub.name,
-      code: sub.code,
-      color: sub.color,
-      icon: sub.icon || '📚'
-    });
+    setEditingId(sub.id);
+    setName(sub.name);
+    setCode(sub.code);
+    setColor(sub.color || '#ffffff');
+    setIcon(sub.icon || '📖');
     setIsModalOpen(true);
   };
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!formData.name.trim()) return;
+    if (!name.trim()) return;
 
-    if (editingSub) {
-      updateSubject({
-        ...editingSub,
-        ...formData
-      });
+    if (editingId) {
+      updateSubject(editingId, { name: name.trim(), code: code.trim(), color, icon });
     } else {
-      addSubject(formData);
+      addSubject({ name: name.trim(), code: code.trim(), color, icon });
     }
     setIsModalOpen(false);
   };
 
-  const handleDelete = (subId, subName) => {
-    if (window.confirm(`Are you sure you want to remove subject "${subName}"?`)) {
-      removeSubject(subId);
-    }
-  };
-
-  // Helper: count how many times this subject appears in the weekly routine
-  const getSubjectSlotCount = (subId) => {
-    let count = 0;
-    Object.values(weeklyRoutine).forEach(daySlots => {
-      daySlots.forEach(slot => {
-        if (slot.subjectId === subId) count++;
-      });
+  // Calculate total weekly hours per subject
+  const getSubjectStats = (subjectId) => {
+    let slotCount = 0;
+    Object.values(weeklyRoutine).forEach((daySlots) => {
+      if (Array.isArray(daySlots)) {
+        slotCount += daySlots.filter((s) => s.subjectId === subjectId).length;
+      }
     });
-    return count;
-  };
-
-  // Helper: count tasks associated with this subject
-  const getSubjectTaskCount = (subId) => {
-    return tasks.filter(t => t.subjectId === subId).length;
+    return slotCount;
   };
 
   return (
-    <div className="space-y-6 pb-20 lg:pb-6 fade-in">
-      {/* ─── Header & Action Button ─── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="space-y-6">
+      <div className="clean-card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-2xl md:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
-            <BookOpen size={28} className="text-indigo-500" />
-            Subject Management
+          <h2 className="text-xl font-bold tracking-tight text-[var(--text-main)]">
+            CST 4th Semester Subjects
           </h2>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-            Add, customize, or remove subjects for CST 4th Semester
+          <p className="text-xs text-[var(--text-muted)] mt-0.5">
+            Manage your academic curriculum, course codes, and assigned study allocations
           </p>
         </div>
 
         <button
           onClick={handleOpenAdd}
-          className="btn-primary text-xs cursor-pointer self-start sm:self-auto"
+          className="btn-primary"
         >
-          <Plus size={16} /> Add Subject
+          <Plus size={14} />
+          <span>Add Subject</span>
         </button>
       </div>
 
-      {/* ─── Subjects Grid ─── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      {/* Grid of Subject Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {subjects.map((sub) => {
-          const slotCount = getSubjectSlotCount(sub.id);
-          const taskCount = getSubjectTaskCount(sub.id);
+          const weeklySlots = getSubjectStats(sub.id);
 
           return (
             <div
               key={sub.id}
-              className="p-5 rounded-3xl glass-panel relative overflow-hidden flex flex-col justify-between transition-all hover:scale-[1.01]"
-              style={{
-                borderLeft: `5px solid ${sub.color}`
-              }}
+              className="clean-card p-4 flex flex-col justify-between space-y-4 hover:border-white/20 transition-all"
             >
-              {/* Top Row: Icon, Code & Action Buttons */}
-              <div className="flex items-start justify-between gap-3 mb-3">
-                <div className="flex items-center gap-2.5">
-                  <div
-                    className="w-12 h-12 rounded-2xl flex items-center justify-center text-2xl shadow-sm"
-                    style={{
-                      backgroundColor: `${sub.color}20`,
-                      border: `1px solid ${sub.color}40`
-                    }}
-                  >
-                    {sub.icon || '📚'}
-                  </div>
-                  <div>
-                    <span
-                      className="text-xs font-black uppercase tracking-wider px-2 py-0.5 rounded-md"
-                      style={{
-                        backgroundColor: `${sub.color}20`,
-                        color: sub.color
-                      }}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-mono font-bold px-2 py-0.5 rounded bg-white/10 text-white border border-white/15">
+                    {sub.code}
+                  </span>
+
+                  <div className="flex items-center gap-1">
+                    <button
+                      onClick={() => handleOpenEdit(sub)}
+                      className="p-1.5 rounded text-[var(--text-muted)] hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                      title="Edit subject"
                     >
-                      {sub.code || 'SUB'}
-                    </span>
-                    <h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight mt-0.5">
-                      {sub.name}
-                    </h3>
+                      <Edit2 size={13} />
+                    </button>
+                    <button
+                      onClick={() => deleteSubject(sub.id)}
+                      className="p-1.5 rounded text-[var(--text-muted)] hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                      title="Delete subject"
+                    >
+                      <Trash2 size={13} />
+                    </button>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1">
-                  <button
-                    onClick={() => handleOpenEdit(sub)}
-                    className="p-2 rounded-xl text-slate-400 hover:text-indigo-500 hover:bg-slate-200/50 dark:hover:bg-white/10 transition-all cursor-pointer"
-                    title="Edit Subject"
-                  >
-                    <Edit3 size={15} />
-                  </button>
-                  <button
-                    onClick={() => handleDelete(sub.id, sub.name)}
-                    className="p-2 rounded-xl text-slate-400 hover:text-red-500 hover:bg-red-500/10 transition-all cursor-pointer"
-                    title="Remove Subject"
-                  >
-                    <Trash2 size={15} />
-                  </button>
-                </div>
+                <h3 className="text-sm font-bold text-[var(--text-main)] leading-snug">
+                  {sub.name}
+                </h3>
               </div>
 
-              {/* Bottom Row: Stats Pills */}
-              <div className="flex items-center gap-3 pt-3 mt-2 border-t border-slate-200/50 dark:border-white/10 text-xs text-slate-500 dark:text-slate-400 font-semibold">
+              <div className="flex items-center justify-between pt-3 border-t border-[var(--surface-border)] text-xs text-[var(--text-muted)]">
                 <span className="flex items-center gap-1.5">
-                  <CalendarCheck size={14} className="text-indigo-500" />
-                  {slotCount} weekly periods
+                  <Clock size={12} />
+                  <span>{weeklySlots} sessions / week</span>
                 </span>
-                <span className="flex items-center gap-1.5">
-                  <CheckSquare size={14} className="text-emerald-500" />
-                  {taskCount} tasks
+                <span className="text-[11px] font-mono text-[var(--text-subtle)]">
+                  CST-4
                 </span>
               </div>
             </div>
           );
         })}
-
-        {subjects.length === 0 && (
-          <div className="col-span-full p-12 text-center rounded-3xl glass-panel">
-            <BookOpen size={40} className="mx-auto text-slate-400 mb-2" />
-            <h4 className="text-lg font-bold text-slate-900 dark:text-white">No Subjects Found</h4>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-              Click "Add Subject" above to register your semester subjects.
-            </p>
-          </div>
-        )}
       </div>
 
-      {/* ─── Add / Edit Subject Modal ─── */}
+      {/* Add / Edit Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-md">
-          <div className="relative w-full max-w-md p-6 md:p-8 rounded-3xl glass-panel bg-white/95 dark:bg-slate-950/90 border border-slate-200 dark:border-white/10 shadow-2xl animate-in fade-in zoom-in-95 duration-200">
-            <button
-              onClick={() => setIsModalOpen(false)}
-              className="absolute top-5 right-5 p-2 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-white transition-all cursor-pointer"
-            >
-              <X size={20} />
-            </button>
-
-            <div className="mb-6">
-              <h3 className="text-2xl font-black text-slate-900 dark:text-white">
-                {editingSub ? 'Edit Subject' : 'Add New Subject'}
-              </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                Synced to your Firebase account across all devices
-              </p>
-            </div>
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="clean-card w-full max-w-md p-6 space-y-4 shadow-2xl bg-[var(--surface-card)]">
+            <h3 className="text-base font-bold text-[var(--text-main)]">
+              {editingId ? 'Edit Subject' : 'Add New Subject'}
+            </h3>
 
             <form onSubmit={handleSubmit} className="space-y-4">
-              {/* Subject Name */}
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Subject Name *
+                <label className="block text-xs text-[var(--text-muted)] mb-1">
+                  Subject Name
                 </label>
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Data Communication"
-                  value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  className="w-full"
+                  placeholder="e.g. Java Programming"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className="input-minimal w-full"
                 />
               </div>
 
-              {/* Subject Code */}
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Subject Code / Abbreviation
+                <label className="block text-xs text-[var(--text-muted)] mb-1">
+                  Course Code / Short Name
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g. DC-401"
-                  value={formData.code}
-                  onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })}
-                  className="w-full font-mono uppercase"
+                  required
+                  placeholder="e.g. 66641 or JAVA"
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
+                  className="input-minimal w-full font-mono"
                 />
               </div>
 
-              {/* Icon Picker */}
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                  Choose Icon
-                </label>
-                <div className="flex flex-wrap gap-2">
-                  {PRESET_ICONS.map((icon) => (
-                    <button
-                      key={icon}
-                      type="button"
-                      onClick={() => setFormData({ ...formData, icon })}
-                      className={`w-10 h-10 rounded-xl text-lg flex items-center justify-center transition-all cursor-pointer ${
-                        formData.icon === icon
-                          ? 'bg-indigo-600 text-white shadow-md scale-110'
-                          : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200'
-                      }`}
-                    >
-                      {icon}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Color Picker */}
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                  Choose Theme Color
-                </label>
-                <div className="flex items-center gap-2 flex-wrap mb-2">
-                  {PRESET_COLORS.map((color) => (
-                    <button
-                      key={color}
-                      type="button"
-                      onClick={() => setFormData({ ...formData, color })}
-                      className={`w-7 h-7 rounded-full transition-all cursor-pointer ${
-                        formData.color === color ? 'ring-4 ring-indigo-500/40 scale-125' : ''
-                      }`}
-                      style={{ backgroundColor: color }}
-                    />
-                  ))}
-                  <input
-                    type="color"
-                    value={formData.color}
-                    onChange={(e) => setFormData({ ...formData, color: e.target.value })}
-                    className="w-7 h-7 p-0 border-0 rounded-full cursor-pointer bg-transparent"
-                    title="Custom color"
-                  />
-                </div>
-              </div>
-
-              {/* Actions */}
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-200 dark:border-white/10">
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--surface-border)]">
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="btn-secondary text-xs cursor-pointer"
+                  className="btn-secondary"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="btn-primary text-xs cursor-pointer"
+                  className="btn-primary"
                 >
-                  <Save size={16} /> {editingSub ? 'Update Subject' : 'Create Subject'}
+                  {editingId ? 'Save Changes' : 'Create Subject'}
                 </button>
               </div>
             </form>

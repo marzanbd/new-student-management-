@@ -22,22 +22,17 @@ function MainApp() {
   };
 
   return (
-    <div className="flex min-h-screen bg-[var(--bg-base)] text-[var(--text-main)] relative overflow-x-hidden selection:bg-indigo-500/30">
-      {/* Background ambient glowing spheres for modern glass aesthetic */}
-      <div className="fixed top-[-10%] left-[-10%] w-[50vw] h-[50vw] rounded-full bg-indigo-500/10 dark:bg-indigo-600/15 blur-[120px] pointer-events-none -z-10" />
-      <div className="fixed bottom-[-10%] right-[-10%] w-[50vw] h-[50vw] rounded-full bg-purple-500/10 dark:bg-purple-600/15 blur-[140px] pointer-events-none -z-10" />
-      <div className="fixed top-[40%] right-[15%] w-[35vw] h-[35vw] rounded-full bg-cyan-500/5 dark:bg-cyan-500/10 blur-[100px] pointer-events-none -z-10" />
-
-      {/* Navigation (Sidebar on Desktop, Bottom dock on Mobile) */}
+    <div className="min-h-screen bg-[var(--bg-base)] text-[var(--text-main)] flex flex-col md:flex-row antialiased selection:bg-white selection:text-black">
+      {/* Sidebar Navigation */}
       <Navigation currentTab={currentTab} setTab={setCurrentTab} />
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0 px-4 md:px-8 py-4 max-w-7xl mx-auto w-full">
+      <div className="flex-1 flex flex-col min-w-0 max-w-6xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-4 md:py-6">
         {/* Top Header */}
-        <Header onOpenAuth={() => setCurrentTab('profile')} />
+        <Header onOpenSettings={() => setCurrentTab('profile')} />
 
-        {/* Dynamic Views */}
-        <main className="flex-1">
+        {/* Tab Views */}
+        <main className="flex-1 pb-20 md:pb-8">
           {currentTab === 'dashboard' && (
             <Dashboard
               setTab={setCurrentTab}
@@ -65,7 +60,7 @@ function MainApp() {
         </main>
       </div>
 
-      {/* Global Interactive Pomodoro Timer Modal */}
+      {/* Focus Timer Modal */}
       <PomodoroModal
         isOpen={isPomodoroOpen}
         onClose={() => {
@@ -75,7 +70,7 @@ function MainApp() {
         selectedTask={selectedPomodoroTask}
       />
 
-      {/* Global Floating Toast Alert Container */}
+      {/* Floating Notifications */}
       <ToastContainer />
     </div>
   );
