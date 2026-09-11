@@ -36,6 +36,7 @@ export default function AcademicOnboardingModal({ isOpen, onClose }) {
   const [departmentId, setDepartmentId] = useState('cst');
   const [semester, setSemester] = useState(profile?.semester || '4th Semester');
   const [shift, setShift] = useState(profile?.shift || 'morning');
+  const [studentStatus, setStudentStatus] = useState(profile?.studentStatus || 'regular'); // 'regular' or 'irregular'
   const [polySearch, setPolySearch] = useState('');
 
   // Custom Subjects State (User-defined, editable, supporting Referred subjects)
@@ -79,6 +80,18 @@ export default function AcademicOnboardingModal({ isOpen, onClose }) {
     if (!cleanName) {
       showToast('অনুগ্রহ করে বিষয়ের নাম লিখুন (Please enter subject name)', 'error');
       return;
+    }
+
+    // BTEB rule: Regular students can have at most 3 referred subjects. 4+ makes them irregular.
+    if (isReferredCheckbox && studentStatus === 'regular') {
+      const currentReferred = subjectsList.filter((s) => s.isReferred).length;
+      if (currentReferred >= 3) {
+        showToast(
+          'কারিগরি বোর্ডের (BTEB) নিয়ম অনুযায়ী রেগুলার শিক্ষার্থীর সর্বোচ্চ ৩টি রেফার্ড থাকতে পারে। ৪ বা ততোধিক রেফার্ড থাকলে দয়া করে "ইরেগুলার শিক্ষার্থী" সিলেক্ট করুন।',
+          'error'
+        );
+        return;
+      }
     }
 
     const PALETTE = ['#8b5cf6', '#06b6d4', '#f97316', '#3b82f6', '#10b981', '#f43f5e', '#a855f7'];
@@ -154,6 +167,7 @@ export default function AcademicOnboardingModal({ isOpen, onClose }) {
         departmentId,
         semester,
         shift,
+        studentStatus,
         subjects: subjectsList
       });
 
@@ -283,6 +297,80 @@ export default function AcademicOnboardingModal({ isOpen, onClose }) {
                 </div>
               </div>
 
+              {/* Student Status: Regular vs Irregular (BTEB Rules) */}
+              <div>
+                <label className="block text-xs font-semibold text-[var(--text-muted)] mb-2">
+                  শিক্ষার্থীর ধরন (BTEB Status)
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStudentStatus('regular');
+                      const rec = getRecommendedSubjects(departmentId, semester);
+                      setSubjectsList(rec);
+                    }}
+                    className={`text-left p-3.5 rounded-xl border transition-all cursor-pointer ${
+                      studentStatus === 'regular'
+                        ? 'border-emerald-500 bg-emerald-500/10 ring-1 ring-emerald-500/30'
+                        : 'border-[var(--surface-border)] bg-[var(--bg-base)] hover:border-[var(--text-muted)]/50'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-base">🎓</span>
+                      <span
+                        className={`w-4 h-4 rounded-full border flex items-center justify-center ${
+                          studentStatus === 'regular' ? 'border-emerald-500 bg-emerald-500' : 'border-[var(--surface-border)]'
+                        }`}
+                      >
+                        {studentStatus === 'regular' && <div className="w-1.5 h-1.5 rounded-full bg-black" />}
+                      </span>
+                    </div>
+                    <p className="font-bold text-xs sm:text-sm text-[var(--text-main)] mt-2">
+                      রেগুলার শিক্ষার্থী (Regular)
+                    </p>
+                    <p className="text-[10px] text-emerald-400 mt-0.5 font-medium">
+                      বর্তমান সেমিস্টার + সর্বোচ্চ ৩টি রেফার্ড
+                    </p>
+                    <p className="text-[10px] text-[var(--text-muted)] mt-1">
+                      বর্তমান সেমিস্টারের সকল ক্লাসে অংশ নেয়। প্রয়োজনে সর্বোচ্চ ৩টি বিষয়ে রেফার্ড থাকতে পারে।
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStudentStatus('irregular');
+                    }}
+                    className={`text-left p-3.5 rounded-xl border transition-all cursor-pointer ${
+                      studentStatus === 'irregular'
+                        ? 'border-amber-500 bg-amber-500/10 ring-1 ring-amber-500/30'
+                        : 'border-[var(--surface-border)] bg-[var(--bg-base)] hover:border-[var(--text-muted)]/50'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-base">⚠️</span>
+                      <span
+                        className={`w-4 h-4 rounded-full border flex items-center justify-center ${
+                          studentStatus === 'irregular' ? 'border-amber-500 bg-amber-500' : 'border-[var(--surface-border)]'
+                        }`}
+                      >
+                        {studentStatus === 'irregular' && <div className="w-1.5 h-1.5 rounded-full bg-black" />}
+                      </span>
+                    </div>
+                    <p className="font-bold text-xs sm:text-sm text-[var(--text-main)] mt-2">
+                      ইরেগুলার শিক্ষার্থী (Irregular)
+                    </p>
+                    <p className="text-[10px] text-amber-400 mt-0.5 font-medium">
+                      ৪ বা ততোধিক রেফার্ড / সেমিস্টার ড্রপ
+                    </p>
+                    <p className="text-[10px] text-[var(--text-muted)] mt-1">
+                      ৪টির বেশি রেফার্ড বা নির্দিষ্ট বিষয়সমূহ পড়ার ক্ষেত্রে। বিষয় সংখ্যা কম-বেশি হতে পারে।
+                    </p>
+                  </button>
+                </div>
+              </div>
+
               {/* Shift Selector (1st Shift Morning vs 2nd Shift Day) */}
               <div>
                 <label className="block text-xs font-semibold text-[var(--text-muted)] mb-2">
@@ -367,6 +455,34 @@ export default function AcademicOnboardingModal({ isOpen, onClose }) {
                 className="text-xs text-[var(--text-muted)] hover:text-[var(--text-main)] underline cursor-pointer"
               >
                 পিছনে যান
+              </button>
+            </div>
+
+            {/* BTEB Status Indicator Banner */}
+            <div className={`p-3 rounded-xl border flex items-center justify-between gap-3 text-xs ${
+              studentStatus === 'regular'
+                ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-300'
+                : 'bg-amber-500/10 border-amber-500/20 text-amber-300'
+            }`}>
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="text-base shrink-0">{studentStatus === 'regular' ? '🎓' : '⚠️'}</span>
+                <div>
+                  <p className="font-bold text-xs text-[var(--text-main)]">
+                    {studentStatus === 'regular' ? 'রেগুলার শিক্ষার্থী (Regular)' : 'ইরেগুলার শিক্ষার্থী (Irregular)'}
+                  </p>
+                  <p className="text-[11px] text-[var(--text-muted)]">
+                    {studentStatus === 'regular'
+                      ? `বর্তমান সেমিস্টারের বিষয়সমূহ। সর্বোচ্চ ৩টি রেফার্ড বিষয় যুক্ত করা যাবে (বর্তমানে রেফার্ড: ${subjectsList.filter(s => s.isReferred).length}/৩ টি)।`
+                      : `৪ বা ততোধিক বিষয়ে রেফার্ড রয়েছে। আপনার প্রয়োজনীয় নির্দিষ্ট বিষয়সমূহ সিলেক্ট বা লিখে যুক্ত করুন (মোট বিষয়: ${subjectsList.length} টি)।`}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setStage('profile')}
+                className="text-[11px] font-semibold text-[var(--text-main)] underline shrink-0 cursor-pointer"
+              >
+                ধরণ পরিবর্তন
               </button>
             </div>
 

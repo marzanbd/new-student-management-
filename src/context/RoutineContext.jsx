@@ -842,7 +842,7 @@ export function RoutineProvider({ children }) {
   }, [profile, currentUser, triggerCloudSync]);
 
   // Complete Academic Onboarding & Synthesize Custom Routine
-  const completeOnboarding = useCallback(async ({ name, polytechnic, department, departmentId, semester, shift, subjects: customSubjects }) => {
+  const completeOnboarding = useCallback(async ({ name, polytechnic, department, departmentId, semester, shift, studentStatus = 'regular', subjects: customSubjects }) => {
     // 1. Synthesize weekly routine customized to shift & subjects
     const synthesized = generateSmartRoutine({
       shift: shift || 'morning',
@@ -861,6 +861,8 @@ export function RoutineProvider({ children }) {
       departmentId: departmentId || 'cst',
       semester: semester || profile.semester,
       shift: shift || profile.shift,
+      studentStatus: studentStatus || 'regular',
+      isIrregular: studentStatus === 'irregular',
       hasCompletedOnboarding: true
     };
 

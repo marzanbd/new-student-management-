@@ -131,6 +131,13 @@ export default function Dashboard({ setTab, onOpenPomodoro }) {
               }`}>
                 {profile?.shift === 'morning' ? '🌅 ১ম শিফট (০৮:০০ – ০১:১৫)' : '☀️ ২য় শিফট (০১:৩০ – ০৬:০০)'}
               </span>
+              <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold border ${
+                profile?.isIrregular || profile?.studentStatus === 'irregular'
+                  ? 'bg-rose-500/10 text-rose-400 border-rose-500/20'
+                  : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+              }`}>
+                {profile?.isIrregular || profile?.studentStatus === 'irregular' ? '⚠️ ইরেগুলার (৪+ রেফার্ড)' : '🎓 রেগুলার শিক্ষার্থী'}
+              </span>
             </div>
             <p className="text-xs text-[var(--text-muted)] flex items-center gap-2 flex-wrap">
               <span className="font-semibold text-[var(--text-main)]">{profile?.polytechnic || 'Polytechnic Institute'}</span>
