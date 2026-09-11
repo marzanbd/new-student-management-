@@ -79,15 +79,24 @@ export function RoutineProvider({ children }) {
 
   // Tasks
   const [tasks, setTasks] = useState(() => {
-    const cached = localStorage.getItem('cached_tasks');
-    return cached ? JSON.parse(cached) : [];
+    try {
+      const cached = localStorage.getItem('cached_tasks');
+      return cached ? JSON.parse(cached) : [];
+    } catch {
+      localStorage.removeItem('cached_tasks');
+      return [];
+    }
   });
 
   // Today completed routine slot IDs
   const todayDateStr = new Date().toISOString().split('T')[0];
   const [completedSlots, setCompletedSlots] = useState(() => {
-    const cached = localStorage.getItem(`cached_completed_${todayDateStr}`);
-    return cached ? JSON.parse(cached) : [];
+    try {
+      const cached = localStorage.getItem(`cached_completed_${todayDateStr}`);
+      return cached ? JSON.parse(cached) : [];
+    } catch {
+      return [];
+    }
   });
 
   // Daily target goal (in focus hours or tasks)
