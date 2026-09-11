@@ -114,10 +114,10 @@ export default function TasksView({ onOpenPomodoroForTask }) {
                 <div className="flex items-center gap-3 min-w-0">
                   <button
                     onClick={() => toggleTaskStatus(task.id)}
-                    className="text-[var(--text-muted)] hover:text-white transition-colors cursor-pointer shrink-0"
+                    className="text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer shrink-0"
                   >
                     {isCompleted ? (
-                      <CheckCircle2 size={18} className="text-emerald-400" />
+                      <CheckCircle2 size={18} className="text-emerald-500" />
                     ) : (
                       <Circle size={18} />
                     )}
@@ -130,7 +130,7 @@ export default function TasksView({ onOpenPomodoroForTask }) {
                       </span>
 
                       {subject && (
-                        <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-white/10 text-white border border-white/15">
+                        <span className="pill-code">
                           {subject.code}
                         </span>
                       )}

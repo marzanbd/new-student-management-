@@ -20,7 +20,7 @@ export const CATEGORIES = [
   { id: "personal", label: "Personal & Morning", color: "#eab308", bg: "rgba(234, 179, 8, 0.12)" }
 ];
 
-// College Day (Class 1:30 PM – 6:00 PM)
+// 2nd Shift College Day (Class 1:30 PM – 6:00 PM) - Original baseline
 export const COLLEGE_DAY_SLOTS = [
   { id: "c-1", start: "05:00", end: "05:30", title: "Wake Up & Fresh Up", category: "personal", subjectId: null },
   { id: "c-2", start: "05:30", end: "06:15", title: "Math 2 (Referred)", category: "study", subjectId: "sub-1" },
@@ -41,6 +41,24 @@ export const COLLEGE_DAY_SLOTS = [
   { id: "c-17", start: "21:00", end: "21:45", title: "Computer Peripherals / EVS / Bus. Comm.", category: "study", subjectId: "sub-7" },
   { id: "c-18", start: "21:45", end: "23:00", title: "Day Wrap-up & Relaxation", category: "break", subjectId: null },
   { id: "c-19", start: "23:00", end: "05:00", title: "Sleep & Recovery", category: "sleep", subjectId: null }
+];
+
+// 1st Shift College Day (Class 8:00 AM – 1:15 PM)
+export const COLLEGE_MORNING_DAY_SLOTS = [
+  { id: "cm-1", start: "05:00", end: "05:30", title: "Wake Up & Fresh Up", category: "personal", subjectId: null },
+  { id: "cm-2", start: "05:30", end: "06:30", title: "Early Morning Study & Revision", category: "study", subjectId: "sub-1" },
+  { id: "cm-3", start: "06:30", end: "07:15", title: "Breakfast & Morning Prep", category: "meal", subjectId: null },
+  { id: "cm-4", start: "07:15", end: "08:00", title: "Transit to Polytechnic", category: "commute", subjectId: null },
+  { id: "cm-5", start: "08:00", end: "13:15", title: "Polytechnic 1st Shift Classes & Labs", category: "college", subjectId: null },
+  { id: "cm-6", start: "13:15", end: "14:15", title: "Return, Lunch & Prayer / Rest", category: "meal", subjectId: null },
+  { id: "cm-7", start: "14:15", end: "16:00", title: "Afternoon Deep Practical / Programming", category: "skill", subjectId: "sub-2" },
+  { id: "cm-8", start: "16:00", end: "17:30", title: "Recreation, Sports & Refreshment", category: "break", subjectId: null },
+  { id: "cm-9", start: "17:30", end: "19:00", title: "Core Engineering Study & Homework", category: "study", subjectId: "sub-5" },
+  { id: "cm-10", start: "19:00", end: "20:30", title: "Skill Development & Tech Projects", category: "skill", subjectId: "sub-4" },
+  { id: "cm-11", start: "20:30", end: "21:30", title: "Dinner & Family / Social Time", category: "meal", subjectId: null },
+  { id: "cm-12", start: "21:30", end: "22:30", title: "Next Day Prep & Daily Wrap-up", category: "study", subjectId: "sub-6" },
+  { id: "cm-13", start: "22:30", end: "23:00", title: "Wind Down & Read", category: "personal", subjectId: null },
+  { id: "cm-14", start: "23:00", end: "05:00", title: "Sleep & Recovery", category: "sleep", subjectId: null }
 ];
 
 // Normal Day (Non-College Day)
@@ -111,4 +129,25 @@ export const DEFAULT_WEEKLY_ROUTINE = {
   "wed": NORMAL_DAY_SLOTS,
   "thu": NORMAL_DAY_SLOTS,
   "fri": WEEKEND_DAY_SLOTS
+};
+
+// PERMANENT RESERVED CREATOR ACCOUNT & ROUTINE
+// This account is permanently preserved so the author can use it anytime anywhere without it ever being lost or overridden!
+export const RESERVED_CREATOR_ACCOUNT = {
+  id: "usr-creator-cst4th",
+  name: "CST 4th Semester Author",
+  email: "creator@polyroutine.com",
+  department: "Computer Science & Technology (CST)",
+  semester: "4th Semester",
+  shift: "day",
+  polytechnic: "Dhaka Polytechnic Institute",
+  targetGpa: "3.85",
+  isCreatorReserved: true,
+  createdAt: "2026-09-11T00:00:00.000Z"
+};
+
+export const RESERVED_CREATOR_ROUTINE = {
+  profile: RESERVED_CREATOR_ACCOUNT,
+  subjects: DEFAULT_SUBJECTS,
+  weeklyRoutine: DEFAULT_WEEKLY_ROUTINE
 };

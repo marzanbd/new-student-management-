@@ -83,7 +83,7 @@ export default function Header({ onOpenSettings }) {
   });
 
   const displayName = currentUser?.name || profile.name || 'Polytechnic Student';
-  const displayEmail = currentUser?.email || 'student@polyroutine.com';
+  const displayEmail = currentUser?.email || profile.email || 'student@gmail.com';
   const initial = displayName.charAt(0).toUpperCase();
 
   return (
@@ -120,6 +120,16 @@ export default function Header({ onOpenSettings }) {
           </div>
         )}
 
+        {/* Landing Page Button */}
+        <button
+          onClick={() => switchViewMode('landing')}
+          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[var(--surface-border)] bg-[var(--surface-card)] text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[var(--surface-border-strong)] transition-all cursor-pointer shadow-xs"
+          title="Return to Landing Page"
+        >
+          <Home size={14} />
+          <span className="hidden sm:inline">Landing Page</span>
+        </button>
+
         {/* Dark / Light Toggle */}
         <button
           onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
@@ -134,9 +144,9 @@ export default function Header({ onOpenSettings }) {
         <div className="relative" ref={dropdownRef}>
           <button
             onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-            className="flex items-center gap-2 p-1.5 pr-2.5 rounded-xl border border-[var(--surface-border)] bg-[var(--surface-card)] hover:border-white/30 transition-all cursor-pointer"
+            className="flex items-center gap-2 p-1.5 pr-2.5 rounded-xl border border-[var(--surface-border)] bg-[var(--surface-card)] hover:border-[var(--surface-border-strong)] transition-all cursor-pointer"
           >
-            <div className="w-6 h-6 rounded-lg bg-white text-black font-bold text-xs flex items-center justify-center">
+            <div className="w-6 h-6 rounded-lg bg-[var(--accent-primary)] text-[var(--accent-primary-text)] font-bold text-xs flex items-center justify-center shadow-xs">
               {initial}
             </div>
             <span className="text-xs font-semibold text-[var(--text-main)] hidden md:inline truncate max-w-[100px]">
@@ -166,7 +176,7 @@ export default function Header({ onOpenSettings }) {
                     setIsDropdownOpen(false);
                     onOpenSettings?.();
                   }}
-                  className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs text-[var(--text-muted)] hover:text-white hover:bg-white/10 transition-colors text-left cursor-pointer"
+                  className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--surface-card-hover)] transition-colors text-left cursor-pointer"
                 >
                   <Settings size={14} />
                   <span>Account & Settings</span>
@@ -177,10 +187,10 @@ export default function Header({ onOpenSettings }) {
                     setIsDropdownOpen(false);
                     switchViewMode('landing');
                   }}
-                  className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs text-[var(--text-muted)] hover:text-white hover:bg-white/10 transition-colors text-left cursor-pointer"
+                  className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--surface-card-hover)] transition-colors text-left cursor-pointer"
                 >
                   <Home size={14} />
-                  <span>Public Landing Page</span>
+                  <span>View Landing Page</span>
                 </button>
 
                 <button

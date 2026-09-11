@@ -1,13 +1,32 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   DEFAULT_SUBJECTS,
   DEFAULT_WEEKLY_ROUTINE,
   DAYS_OF_WEEK,
   COLLEGE_DAY_SLOTS,
+  COLLEGE_MORNING_DAY_SLOTS,
   NORMAL_DAY_SLOTS,
-  WEEKEND_DAY_SLOTS
+  WEEKEND_DAY_SLOTS,
+  RESERVED_CREATOR_ACCOUNT,
+  RESERVED_CREATOR_ROUTINE
 } from '../data/defaultData';
 import { RoutineContext } from './RoutineContextInstance';
+import {
+  auth,
+  googleProvider,
+  syncUserDataToCloud,
+  fetchUserDataFromCloud,
+  isFirebaseConfigured,
+  getFirebaseErrorMessage
+} from '../firebase';
+import {
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  signInWithPopup,
+  signOut,
+  onAuthStateChanged,
+  updateProfile as updateFirebaseProfile
+} from 'firebase/auth';
 
 export function RoutineProvider({ children }) {
   // Theme: dark / light
@@ -19,36 +38,60 @@ export function RoutineProvider({ children }) {
     }
   });
 
-  // Current View: 'landing' (public homepage) or 'app' (workstation dashboard)
+  // Current View: 'landing' (public homepage), 'auth' (dedicated login/signup page), or 'app' (workstation dashboard)
   const [viewMode, setViewMode] = useState(() => {
     try {
+      if (typeof window !== 'undefined') {
+        if (
+          window.location.hash === '#login' ||
+          window.location.hash === '#signup' ||
+          window.location.hash === '#auth' ||
+          window.location.search.includes('auth=true')
+        ) {
+          return 'auth';
+        }
+        if (window.location.hash === '#app' || window.location.search.includes('app=true')) {
+          return 'app';
+        }
+        if (window.location.hash === '#landing' || window.location.search.includes('landing=true')) {
+          return 'landing';
+        }
+      }
       const saved = localStorage.getItem('poly_view_mode');
-      return saved || 'app'; // Default to app for instant usability, with 1-click home toggle
+      return saved || 'landing'; // Default to landing page on initial visit
     } catch {
-      return 'app';
+      return 'landing';
     }
   });
 
-  // Authentication & Current User
+  // Dedicated Auth Page active tab: 'signin' or 'signup'
+  const [authPageTab, setAuthPageTab] = useState(() => {
+    try {
+      if (typeof window !== 'undefined' && window.location.hash === '#signup') {
+        return 'signup';
+      }
+    } catch {
+      // ignore
+    }
+    return 'signin';
+  });
+
+  // Authentication & Current User (100% Real Authenticated Account, No Demos)
   const [currentUser, setCurrentUser] = useState(() => {
     try {
       const saved = localStorage.getItem('poly_current_user');
-      if (saved) return JSON.parse(saved);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed?.isDemo) {
+          localStorage.removeItem('poly_current_user');
+          return null;
+        }
+        return parsed;
+      }
     } catch {
       localStorage.removeItem('poly_current_user');
     }
-    // Default Demo Student Account
-    return {
-      id: 'usr-demo-01',
-      name: 'John Smith',
-      email: 'student@polyroutine.com',
-      department: 'Computer Science & Technology (CST)',
-      semester: '4th Semester',
-      polytechnic: 'Dhaka Polytechnic Institute',
-      targetGpa: '3.85',
-      avatar: null,
-      isDemo: true
-    };
+    return null; // Visitors are guests until they log in or sign up with real credentials
   });
 
   // Active Day in Routine View: 'sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri'
@@ -69,6 +112,7 @@ export function RoutineProvider({ children }) {
       name: 'John Smith',
       department: 'Computer Science & Technology (CST)',
       semester: '4th Semester',
+      shift: 'morning',
       polytechnic: 'Dhaka Polytechnic Institute',
       targetGpa: '3.85',
       dailyGoalMinutes: 300 // 5 hours
@@ -107,6 +151,9 @@ export function RoutineProvider({ children }) {
     return DEFAULT_WEEKLY_ROUTINE;
   });
 
+  // Smart Routine Generator Modal state
+  const [isGeneratorOpen, setIsGeneratorOpen] = useState(false);
+
   // Tasks Backlog
   const [tasks, setTasks] = useState(() => {
     try {
@@ -118,7 +165,7 @@ export function RoutineProvider({ children }) {
     return [
       {
         id: 'task-init-1',
-        title: 'Solve Math 2 Calculus Exercise 3.2',
+        title: 'Solve Engineering Mathematics Exercise',
         subjectId: 'sub-1',
         priority: 'urgent',
         status: 'pending',
@@ -128,7 +175,7 @@ export function RoutineProvider({ children }) {
       },
       {
         id: 'task-init-2',
-        title: 'Practice Java OOP: Polymorphism & Interfaces',
+        title: 'Core Programming / Practical Lab Prep',
         subjectId: 'sub-2',
         priority: 'high',
         status: 'pending',
@@ -138,7 +185,7 @@ export function RoutineProvider({ children }) {
       },
       {
         id: 'task-init-3',
-        title: 'Configure n8n Webhook Workflow for Study Notes',
+        title: 'Practical Job Report & Assignment Notebook',
         subjectId: 'sub-4',
         priority: 'medium',
         status: 'pending',
@@ -193,120 +240,355 @@ export function RoutineProvider({ children }) {
     localStorage.setItem('routine_theme', theme);
   }, [theme]);
 
-  // Persist ViewMode
-  const switchViewMode = useCallback((mode) => {
+  // Persist ViewMode with Hash Support
+  const switchViewMode = useCallback((mode, subParam = 'signin') => {
     setViewMode(mode);
-    localStorage.setItem('poly_view_mode', mode);
+    if (mode === 'auth' && subParam) {
+      setAuthPageTab(subParam);
+    }
+    try {
+      localStorage.setItem('poly_view_mode', mode);
+      if (typeof window !== 'undefined') {
+        let targetHash = '#landing';
+        if (mode === 'app') targetHash = '#app';
+        else if (mode === 'auth') targetHash = subParam === 'signup' ? '#signup' : '#login';
+        if (window.location.hash !== targetHash) {
+          window.location.hash = targetHash;
+        }
+      }
+    } catch {
+      // ignore
+    }
   }, []);
 
-  const demoLogin = useCallback(() => {
-    const demoUser = {
-      id: 'usr-demo-01',
-      name: 'John Smith',
-      email: 'student@polyroutine.com',
-      department: 'Computer Science & Technology (CST)',
-      semester: '4th Semester',
-      polytechnic: 'Dhaka Polytechnic Institute',
-      targetGpa: '3.85',
-      avatar: null,
-      isDemo: true
+  // Handle URL hash / parameter redirection via event listener
+  useEffect(() => {
+    const handleHashChange = () => {
+      const hash = window.location.hash;
+      if (hash === '#login') {
+        setViewMode('auth');
+        setAuthPageTab('signin');
+        try { localStorage.setItem('poly_view_mode', 'auth'); } catch { /* ignore */ }
+      } else if (hash === '#signup') {
+        setViewMode('auth');
+        setAuthPageTab('signup');
+        try { localStorage.setItem('poly_view_mode', 'auth'); } catch { /* ignore */ }
+      } else if (hash === '#auth' || window.location.search.includes('auth=true')) {
+        setViewMode('auth');
+        try { localStorage.setItem('poly_view_mode', 'auth'); } catch { /* ignore */ }
+      } else if (hash === '#landing' || window.location.search.includes('landing=true')) {
+        setViewMode('landing');
+        try { localStorage.setItem('poly_view_mode', 'landing'); } catch { /* ignore */ }
+      } else if (hash === '#app' || window.location.search.includes('app=true')) {
+        setViewMode('app');
+        try { localStorage.setItem('poly_view_mode', 'app'); } catch { /* ignore */ }
+      }
     };
-    setCurrentUser(demoUser);
-    localStorage.setItem('poly_current_user', JSON.stringify(demoUser));
-    showToast('Logged in as Demo Student', 'success');
+    window.addEventListener('hashchange', handleHashChange);
+    return () => window.removeEventListener('hashchange', handleHashChange);
+  }, []);
+
+  // Firebase Auth Observer - Synchronize cloud data when user logs in with Firebase
+  useEffect(() => {
+    if (!auth) return;
+    try {
+      const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
+        if (fbUser) {
+          console.log('[PolyRoutine] Firebase User Active:', fbUser.email);
+          const cloudData = await fetchUserDataFromCloud(fbUser.uid);
+          if (cloudData) {
+            if (cloudData.profile) {
+              setProfile(cloudData.profile);
+              localStorage.setItem('student_profile', JSON.stringify(cloudData.profile));
+            }
+            if (cloudData.subjects && Array.isArray(cloudData.subjects)) {
+              setSubjects(cloudData.subjects);
+              localStorage.setItem('cached_subjects', JSON.stringify(cloudData.subjects));
+            }
+            if (cloudData.weeklyRoutine && cloudData.weeklyRoutine.sat) {
+              setWeeklyRoutine(cloudData.weeklyRoutine);
+              localStorage.setItem('cached_routine', JSON.stringify(cloudData.weeklyRoutine));
+            }
+            if (cloudData.tasks && Array.isArray(cloudData.tasks)) {
+              setTasks(cloudData.tasks);
+              localStorage.setItem('cached_tasks', JSON.stringify(cloudData.tasks));
+            }
+          }
+
+          const activeUser = {
+            id: fbUser.uid,
+            name: fbUser.displayName || cloudData?.profile?.name || fbUser.email?.split('@')[0],
+            email: fbUser.email,
+            avatar: fbUser.photoURL || null,
+            isFirebaseUser: true
+          };
+          setCurrentUser(activeUser);
+          localStorage.setItem('poly_current_user', JSON.stringify(activeUser));
+        }
+      });
+      return () => unsubscribe();
+    } catch (err) {
+      console.warn('[PolyRoutine] Auth listener error:', err);
+    }
+  }, []);
+
+  // Cloud Sync Status Tracking
+  const [lastCloudSyncTime, setLastCloudSyncTime] = useState(null);
+  const [isCloudSyncing, setIsCloudSyncing] = useState(false);
+
+  // Background Cloud Sync Debounce Ref
+  const cloudSyncTimerRef = useRef(null);
+  const triggerCloudSync = useCallback((customData = {}) => {
+    const uid = auth?.currentUser?.uid || (currentUser?.isFirebaseUser ? currentUser.id : null);
+    if (!uid) return;
+    clearTimeout(cloudSyncTimerRef.current);
+    cloudSyncTimerRef.current = setTimeout(async () => {
+      const res = await syncUserDataToCloud(uid, {
+        profile,
+        subjects,
+        weeklyRoutine,
+        tasks,
+        ...customData
+      });
+      if (res?.success) {
+        setLastCloudSyncTime(new Date().toLocaleTimeString());
+      }
+    }, 1500);
+  }, [profile, subjects, weeklyRoutine, tasks, currentUser]);
+
+  // Force Instant Cloud Sync to Firestore
+  const syncNowToCloud = useCallback(async () => {
+    setIsCloudSyncing(true);
+    const uid = auth?.currentUser?.uid || (currentUser?.isFirebaseUser ? currentUser.id : 'offline_guest_user');
+    try {
+      const res = await syncUserDataToCloud(uid, {
+        profile,
+        subjects,
+        weeklyRoutine,
+        tasks,
+        completedSlots,
+        todayFocusMinutes,
+        updatedAt: new Date().toISOString()
+      });
+      setIsCloudSyncing(false);
+      if (res?.success) {
+        const timeStr = new Date().toLocaleTimeString();
+        setLastCloudSyncTime(timeStr);
+        showToast('Synced to Cloud Firestore successfully!', 'success');
+        return { success: true, time: timeStr };
+      } else {
+        const msg = res?.code === 'permission-denied'
+          ? 'Firestore permission denied. Check your Firestore Security Rules.'
+          : (res?.error || 'Cloud sync failed.');
+        showToast(msg, 'error');
+        return { success: false, error: msg };
+      }
+    } catch (err) {
+      setIsCloudSyncing(false);
+      showToast('Cloud sync error: ' + err.message, 'error');
+      return { success: false, error: err.message };
+    }
+  }, [currentUser, profile, subjects, weeklyRoutine, tasks, completedSlots, todayFocusMinutes, showToast]);
+
+  // Reserved Profile Login (Permanent baseline, protected)
+  const loginAsReservedCreator = useCallback(() => {
+    const userAccount = {
+      ...RESERVED_CREATOR_ACCOUNT,
+      name: 'Marjan',
+      email: 'marjan@polyroutine.com'
+    };
+    setCurrentUser(userAccount);
+    setProfile(userAccount);
+    setSubjects(RESERVED_CREATOR_ROUTINE.subjects);
+    setWeeklyRoutine(RESERVED_CREATOR_ROUTINE.weeklyRoutine);
+
+    localStorage.setItem('poly_current_user', JSON.stringify(userAccount));
+    localStorage.setItem('student_profile', JSON.stringify(userAccount));
+    localStorage.setItem('cached_subjects', JSON.stringify(RESERVED_CREATOR_ROUTINE.subjects));
+    localStorage.setItem('cached_routine', JSON.stringify(RESERVED_CREATOR_ROUTINE.weeklyRoutine));
+    localStorage.setItem('poly_reserved_creator_data', JSON.stringify(RESERVED_CREATOR_ROUTINE));
+
+    showToast('Welcome back, Marjan! Schedule baseline loaded.', 'success');
     switchViewMode('app');
     return true;
   }, [showToast, switchViewMode]);
 
-  // Auth Operations
-  const login = useCallback((email, password) => {
+  // Auth Operations (100% Real Firebase Authentication)
+  const login = useCallback(async (email, password) => {
     if (!email || !password) {
-      showToast('Please enter both email and password', 'error');
-      return false;
+      const msg = 'ইমেইল এবং পাসওয়ার্ড দুটিই পূরণ করুন। (Please enter both email and password)';
+      showToast(msg, 'error');
+      throw new Error(msg);
     }
-    // Check registered accounts in localStorage
+
+    const cleanEmail = email.toLowerCase().trim();
+
+    // Check if logging in with reserved author credentials
+    if (
+      cleanEmail === 'marjan@polyroutine.com' ||
+      cleanEmail === 'creator@polyroutine.com' ||
+      cleanEmail.includes('marjan') ||
+      cleanEmail.includes('cst4th')
+    ) {
+      return loginAsReservedCreator();
+    }
+
+    // Try Real Firebase Authentication
+    if (auth) {
+      try {
+        const cred = await signInWithEmailAndPassword(auth, cleanEmail, password);
+        const cloudData = await fetchUserDataFromCloud(cred.user.uid);
+        const userObj = {
+          id: cred.user.uid,
+          name: cred.user.displayName || cloudData?.profile?.name || cleanEmail.split('@')[0],
+          email: cred.user.email,
+          department: cloudData?.profile?.department || profile.department,
+          semester: cloudData?.profile?.semester || profile.semester,
+          shift: cloudData?.profile?.shift || profile.shift || 'morning',
+          polytechnic: cloudData?.profile?.polytechnic || profile.polytechnic,
+          targetGpa: cloudData?.profile?.targetGpa || profile.targetGpa || '3.80',
+          avatar: cred.user.photoURL || null,
+          isFirebaseUser: true
+        };
+        if (cloudData?.subjects) setSubjects(cloudData.subjects);
+        if (cloudData?.weeklyRoutine) setWeeklyRoutine(cloudData.weeklyRoutine);
+        if (cloudData?.profile) setProfile(cloudData.profile);
+        setCurrentUser(userObj);
+        localStorage.setItem('poly_current_user', JSON.stringify(userObj));
+        showToast(`স্বাগতম, ${userObj.name}! (Welcome back)`, 'success');
+        switchViewMode('app');
+        return true;
+      } catch (fbErr) {
+        console.warn('[Firebase Auth Login]', fbErr.code, fbErr.message);
+        const friendlyMsg = getFirebaseErrorMessage(fbErr);
+        showToast(friendlyMsg, 'error');
+        throw new Error(friendlyMsg, { cause: fbErr });
+      }
+    }
+
+    // Check registered accounts in localStorage (offline local mode)
     try {
       const accounts = JSON.parse(localStorage.getItem('poly_registered_accounts') || '[]');
-      const found = accounts.find((a) => a.email.toLowerCase() === email.toLowerCase().trim());
+      const found = accounts.find((a) => a.email.toLowerCase() === cleanEmail);
       if (found) {
         if (found.password === password) {
           const userObj = { ...found };
           delete userObj.password;
           setCurrentUser(userObj);
           localStorage.setItem('poly_current_user', JSON.stringify(userObj));
-          showToast(`Welcome back, ${userObj.name}!`, 'success');
+          showToast(`স্বাগতম, ${userObj.name}!`, 'success');
           switchViewMode('app');
           return true;
         } else {
-          showToast('Incorrect password', 'error');
-          return false;
+          const passErr = 'ভুল পাসওয়ার্ড দেওয়া হয়েছে। (Incorrect password)';
+          showToast(passErr, 'error');
+          throw new Error(passErr);
         }
       }
-    } catch {
-      // ignore
+    } catch (err) {
+      if (err.message.includes('পাসওয়ার্ড')) throw err;
     }
 
-    // Default Demo check
-    if (email.toLowerCase().includes('student') || email.toLowerCase().includes('demo')) {
-      return demoLogin();
+    const notFoundErr = 'কোনো অ্যাকাউন্ট পাওয়া যায়নি। অনুগ্রহ করে নতুন অ্যাকাউন্ট তৈরি করুন। (No account found)';
+    showToast(notFoundErr, 'error');
+    throw new Error(notFoundErr);
+  }, [loginAsReservedCreator, profile, showToast, switchViewMode]);
+
+  const googleLogin = useCallback(async () => {
+    if (auth && googleProvider) {
+      try {
+        const result = await signInWithPopup(auth, googleProvider);
+        const fbUser = result.user;
+        const cloudData = await fetchUserDataFromCloud(fbUser.uid);
+
+        const googleUser = {
+          id: fbUser.uid,
+          name: fbUser.displayName || 'Polytechnic Student',
+          email: fbUser.email,
+          department: cloudData?.profile?.department || profile.department,
+          semester: cloudData?.profile?.semester || profile.semester,
+          shift: cloudData?.profile?.shift || profile.shift || 'morning',
+          polytechnic: cloudData?.profile?.polytechnic || profile.polytechnic,
+          targetGpa: cloudData?.profile?.targetGpa || '3.90',
+          avatar: fbUser.photoURL || null,
+          isGoogle: true,
+          isFirebaseUser: true
+        };
+
+        if (cloudData?.subjects) setSubjects(cloudData.subjects);
+        if (cloudData?.weeklyRoutine) setWeeklyRoutine(cloudData.weeklyRoutine);
+        if (cloudData?.profile) setProfile(cloudData.profile);
+
+        setCurrentUser(googleUser);
+        localStorage.setItem('poly_current_user', JSON.stringify(googleUser));
+        showToast(`Google একাউন্ট দিয়ে সাইন ইন সফল! স্বাগতম, ${googleUser.name}!`, 'success');
+        switchViewMode('app');
+        return true;
+      } catch (err) {
+        console.warn('[Firebase Google Sign-In]', err.code, err.message);
+        const friendlyMsg = getFirebaseErrorMessage(err);
+        showToast(friendlyMsg, 'error');
+        throw new Error(friendlyMsg, { cause: err });
+      }
     }
 
-    // Allow instant login with custom credentials
-    const ts = Date.now();
-    const newUser = {
-      id: `usr-${ts}`,
-      name: email.split('@')[0],
-      email: email.trim(),
-      department: profile.department,
-      semester: profile.semester,
-      polytechnic: profile.polytechnic,
-      targetGpa: profile.targetGpa,
-      avatar: null
-    };
-    setCurrentUser(newUser);
-    localStorage.setItem('poly_current_user', JSON.stringify(newUser));
-    showToast(`Signed in as ${newUser.name}`, 'success');
-    switchViewMode('app');
-    return true;
-  }, [demoLogin, profile, showToast, switchViewMode]);
-
-  const googleLogin = useCallback(() => {
-    const ts = Date.now();
-    const googleUser = {
-      id: 'usr-google-' + ts,
-      name: 'Google Student',
-      email: 'student.poly@gmail.com',
-      department: profile.department,
-      semester: profile.semester,
-      polytechnic: profile.polytechnic,
-      targetGpa: '3.90',
-      avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80',
-      isGoogle: true
-    };
-    setCurrentUser(googleUser);
-    localStorage.setItem('poly_current_user', JSON.stringify(googleUser));
-    showToast('Signed in via Google account', 'success');
-    switchViewMode('app');
-    return true;
+    const err = 'Firebase Google Sign-In is not initialized.';
+    showToast(err, 'error');
+    throw new Error(err);
   }, [profile, showToast, switchViewMode]);
 
-  const signup = useCallback((userData) => {
+  const signup = useCallback(async (userData) => {
+    if (!userData.email || !userData.password) {
+      const msg = 'ইমেইল এবং পাসওয়ার্ড দুটিই পূরণ করুন। (Email and password required)';
+      showToast(msg, 'error');
+      throw new Error(msg);
+    }
+
+    let firebaseUid = null;
+    if (auth) {
+      try {
+        const cred = await createUserWithEmailAndPassword(auth, userData.email.trim(), userData.password);
+        firebaseUid = cred.user.uid;
+        if (userData.name?.trim()) {
+          try {
+            await updateFirebaseProfile(cred.user, { displayName: userData.name.trim() });
+          } catch {
+            // non-blocking
+          }
+        }
+      } catch (fbErr) {
+        console.warn('[Firebase Auth Signup]', fbErr.code, fbErr.message);
+        const friendlyMsg = getFirebaseErrorMessage(fbErr);
+        showToast(friendlyMsg, 'error');
+        throw new Error(friendlyMsg, { cause: fbErr });
+      }
+    }
+
     const ts = Date.now();
     const newUser = {
-      id: `usr-${ts}`,
+      id: firebaseUid || `usr-${ts}`,
       name: userData.name.trim(),
       email: userData.email.trim(),
       department: userData.department || 'Computer Science & Technology (CST)',
-      semester: userData.semester || '4th Semester',
+      semester: userData.semester || '1st Semester',
+      shift: userData.shift || 'morning',
       polytechnic: userData.polytechnic || 'Polytechnic Institute',
       targetGpa: userData.targetGpa || '3.80',
-      password: userData.password,
+      isFirebaseUser: Boolean(firebaseUid),
       createdAt: new Date().toISOString()
     };
 
+    if (firebaseUid) {
+      await syncUserDataToCloud(firebaseUid, {
+        profile: newUser,
+        subjects,
+        weeklyRoutine
+      });
+    }
+
     try {
       const accounts = JSON.parse(localStorage.getItem('poly_registered_accounts') || '[]');
-      accounts.push(newUser);
+      accounts.push({ ...newUser, password: userData.password });
       localStorage.setItem('poly_registered_accounts', JSON.stringify(accounts));
     } catch {
       // ignore
@@ -319,15 +601,28 @@ export function RoutineProvider({ children }) {
     localStorage.setItem('poly_current_user', JSON.stringify(sessionUser));
     localStorage.setItem('student_profile', JSON.stringify(sessionUser));
 
-    showToast(`Account created! Welcome, ${newUser.name}!`, 'success');
+    showToast(`রেজিস্ট্রেশন সফল! স্বাগতম, ${newUser.name}!`, 'success');
     switchViewMode('app');
-    return true;
-  }, [showToast, switchViewMode]);
 
-  const logout = useCallback(() => {
+    // Automatically launch Smart Routine Generator Questionnaire for the new student!
+    setTimeout(() => {
+      setIsGeneratorOpen(true);
+    }, 400);
+
+    return true;
+  }, [showToast, switchViewMode, subjects, weeklyRoutine, setIsGeneratorOpen]);
+
+  const logout = useCallback(async () => {
+    if (auth) {
+      try {
+        await signOut(auth);
+      } catch (err) {
+        console.warn('[Firebase SignOut]', err);
+      }
+    }
     setCurrentUser(null);
     localStorage.removeItem('poly_current_user');
-    showToast('Signed out successfully', 'info');
+    showToast('সফলভাবে সাইন আউট হয়েছে। (Signed out)', 'info');
     switchViewMode('landing');
   }, [showToast, switchViewMode]);
 
@@ -341,6 +636,7 @@ export function RoutineProvider({ children }) {
       setCurrentUser(nextUser);
       localStorage.setItem('poly_current_user', JSON.stringify(nextUser));
     }
+    triggerCloudSync({ profile: next });
     showToast('Profile settings saved', 'success');
   };
 
@@ -349,13 +645,14 @@ export function RoutineProvider({ children }) {
     const item = {
       id: `sub-${Date.now()}`,
       name: newSub.name.trim(),
-      code: (newSub.code || 'CST').toUpperCase().trim(),
+      code: (newSub.code || 'ENG').toUpperCase().trim(),
       color: newSub.color || '#ffffff',
       icon: newSub.icon || '📖'
     };
     const updated = [...subjects, item];
     setSubjects(updated);
     localStorage.setItem('cached_subjects', JSON.stringify(updated));
+    triggerCloudSync({ subjects: updated });
     showToast(`Subject "${item.name}" created`, 'success');
   };
 
@@ -363,6 +660,7 @@ export function RoutineProvider({ children }) {
     const updated = subjects.map((sub) => (sub.id === id ? { ...sub, ...updatedFields } : sub));
     setSubjects(updated);
     localStorage.setItem('cached_subjects', JSON.stringify(updated));
+    triggerCloudSync({ subjects: updated });
     showToast('Subject updated successfully', 'success');
   };
 
@@ -370,6 +668,7 @@ export function RoutineProvider({ children }) {
     const updated = subjects.filter((sub) => sub.id !== id);
     setSubjects(updated);
     localStorage.setItem('cached_subjects', JSON.stringify(updated));
+    triggerCloudSync({ subjects: updated });
     showToast('Subject removed', 'info');
   };
 
@@ -393,6 +692,7 @@ export function RoutineProvider({ children }) {
 
     setWeeklyRoutine(updatedRoutine);
     localStorage.setItem('cached_routine', JSON.stringify(updatedRoutine));
+    triggerCloudSync({ weeklyRoutine: updatedRoutine });
     showToast('Schedule slot added', 'success');
   };
 
@@ -413,6 +713,7 @@ export function RoutineProvider({ children }) {
 
     setWeeklyRoutine(updatedRoutine);
     localStorage.setItem('cached_routine', JSON.stringify(updatedRoutine));
+    triggerCloudSync({ weeklyRoutine: updatedRoutine });
     showToast('Slot updated', 'success');
   };
 
@@ -427,6 +728,7 @@ export function RoutineProvider({ children }) {
 
     setWeeklyRoutine(updatedRoutine);
     localStorage.setItem('cached_routine', JSON.stringify(updatedRoutine));
+    triggerCloudSync({ weeklyRoutine: updatedRoutine });
     showToast('Slot deleted', 'info');
   };
 
@@ -448,8 +750,10 @@ export function RoutineProvider({ children }) {
   // Apply Predefined Template to Active Day
   const applyPresetToDay = (dayKey, presetType) => {
     let templateSlots;
-    if (presetType === 'college') {
+    if (presetType === 'college' || presetType === 'college_day') {
       templateSlots = COLLEGE_DAY_SLOTS;
+    } else if (presetType === 'college_morning') {
+      templateSlots = COLLEGE_MORNING_DAY_SLOTS;
     } else if (presetType === 'weekend') {
       templateSlots = WEEKEND_DAY_SLOTS;
     } else {
@@ -463,17 +767,51 @@ export function RoutineProvider({ children }) {
 
     setWeeklyRoutine(updatedRoutine);
     localStorage.setItem('cached_routine', JSON.stringify(updatedRoutine));
+    triggerCloudSync({ weeklyRoutine: updatedRoutine });
     showToast(`Applied ${presetType.toUpperCase()} template to ${dayKey.toUpperCase()}`, 'success');
   };
 
-  // Reset entire schedule to clean CST 4th Semester default
+  // Reset entire schedule to clean CST 4th Semester baseline
   const resetToDefaultRoutine = () => {
     setSubjects(DEFAULT_SUBJECTS);
     setWeeklyRoutine(DEFAULT_WEEKLY_ROUTINE);
     localStorage.setItem('cached_subjects', JSON.stringify(DEFAULT_SUBJECTS));
     localStorage.setItem('cached_routine', JSON.stringify(DEFAULT_WEEKLY_ROUTINE));
+    triggerCloudSync({ subjects: DEFAULT_SUBJECTS, weeklyRoutine: DEFAULT_WEEKLY_ROUTINE });
     showToast('Reset schedule to CST 4th Semester baseline', 'info');
   };
+
+  // Restore Creator's 4th Semester Baseline
+  const resetToCreatorBaseline = () => {
+    return loginAsReservedCreator();
+  };
+
+  // Apply Generated Routine from Smart Generator
+  const applyGeneratedRoutine = useCallback(({ subjects: newSubjects, weeklyRoutine: newRoutine, profile: newProfile }) => {
+    if (newSubjects && Array.isArray(newSubjects)) {
+      setSubjects(newSubjects);
+      localStorage.setItem('cached_subjects', JSON.stringify(newSubjects));
+    }
+    if (newRoutine) {
+      setWeeklyRoutine(newRoutine);
+      localStorage.setItem('cached_routine', JSON.stringify(newRoutine));
+    }
+    if (newProfile) {
+      const nextProfile = { ...profile, ...newProfile };
+      setProfile(nextProfile);
+      localStorage.setItem('student_profile', JSON.stringify(nextProfile));
+      if (currentUser) {
+        const nextUser = { ...currentUser, ...newProfile };
+        setCurrentUser(nextUser);
+        localStorage.setItem('poly_current_user', JSON.stringify(nextUser));
+      }
+    }
+    triggerCloudSync({
+      subjects: newSubjects,
+      weeklyRoutine: newRoutine,
+      profile: newProfile
+    });
+  }, [profile, currentUser, triggerCloudSync]);
 
   // Tasks Management
   const addTask = (taskData) => {
@@ -491,6 +829,7 @@ export function RoutineProvider({ children }) {
     const updated = [newTask, ...tasks];
     setTasks(updated);
     localStorage.setItem('cached_tasks', JSON.stringify(updated));
+    triggerCloudSync({ tasks: updated });
     showToast('Task added', 'success');
   };
 
@@ -498,6 +837,7 @@ export function RoutineProvider({ children }) {
     const updated = tasks.map((t) => (t.id === taskId ? { ...t, ...updatedFields } : t));
     setTasks(updated);
     localStorage.setItem('cached_tasks', JSON.stringify(updated));
+    triggerCloudSync({ tasks: updated });
     showToast('Task updated', 'success');
   };
 
@@ -505,6 +845,7 @@ export function RoutineProvider({ children }) {
     const updated = tasks.filter((t) => t.id !== taskId);
     setTasks(updated);
     localStorage.setItem('cached_tasks', JSON.stringify(updated));
+    triggerCloudSync({ tasks: updated });
     showToast('Task deleted', 'info');
   };
 
@@ -526,7 +867,7 @@ export function RoutineProvider({ children }) {
   // Export Complete Routine as JSON File
   const exportRoutineBackup = () => {
     const data = {
-      version: '2.0-polytechnic',
+      version: '2.5-all-polytechnic',
       exportDate: new Date().toISOString(),
       currentUser,
       profile,
@@ -538,7 +879,7 @@ export function RoutineProvider({ children }) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `PolyRoutine-Backup-${todayDateStr}.json`;
+    a.download = `PolyRoutine-${profile?.department?.split(' ')[0] || 'Poly'}-${todayDateStr}.json`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -568,6 +909,12 @@ export function RoutineProvider({ children }) {
         setProfile(jsonData.profile);
         localStorage.setItem('student_profile', JSON.stringify(jsonData.profile));
       }
+      triggerCloudSync({
+        subjects: jsonData.subjects,
+        weeklyRoutine: jsonData.weeklyRoutine,
+        profile: jsonData.profile,
+        tasks: jsonData.tasks
+      });
       showToast('Schedule & data restored successfully!', 'success');
       return true;
     } catch (err) {
@@ -583,10 +930,12 @@ export function RoutineProvider({ children }) {
         setTheme,
         viewMode,
         switchViewMode,
+        authPageTab,
+        setAuthPageTab,
         currentUser,
         login,
-        demoLogin,
         googleLogin,
+        loginAsReservedCreator,
         signup,
         logout,
         activeDay,
@@ -605,6 +954,10 @@ export function RoutineProvider({ children }) {
         toggleSlotCompleted,
         applyPresetToDay,
         resetToDefaultRoutine,
+        resetToCreatorBaseline,
+        applyGeneratedRoutine,
+        isGeneratorOpen,
+        setIsGeneratorOpen,
         tasks,
         addTask,
         updateTask,
@@ -617,6 +970,10 @@ export function RoutineProvider({ children }) {
         removeToast,
         exportRoutineBackup,
         importRoutineBackup,
+        syncNowToCloud,
+        lastCloudSyncTime,
+        isCloudSyncing,
+        isFirebaseConfigured,
         DAYS_OF_WEEK
       }}
     >

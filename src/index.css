@@ -4,26 +4,29 @@
   --font-primary: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-body: 'Plus Jakarta Sans', sans-serif;
 
-  /* Light Theme (Clean Crisp Minimalist) */
+  /* Light Theme (High-Contrast Crisp Minimalist) */
   --bg-base: #f8fafc;
   --surface-card: #ffffff;
   --surface-card-hover: #f1f5f9;
   --surface-border: #e2e8f0;
   --surface-border-strong: #cbd5e1;
 
-  --text-main: #09090b;
-  --text-muted: #64748b;
-  --text-subtle: #94a3b8;
+  --text-main: #0f172a;
+  --text-muted: #475569;
+  --text-subtle: #64748b;
 
-  --accent-primary: #18181b;
+  --accent-primary: #0f172a;
   --accent-primary-text: #ffffff;
-  --accent-secondary: #f4f4f5;
+  --accent-secondary: #f1f5f9;
 
-  --badge-bg: rgba(0, 0, 0, 0.04);
-  --badge-border: rgba(0, 0, 0, 0.08);
+  --badge-bg: rgba(15, 23, 42, 0.06);
+  --badge-border: rgba(15, 23, 42, 0.12);
 
-  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.05), 0 4px 12px rgba(0, 0, 0, 0.03);
-  --shadow-modal: 0 20px 40px -15px rgba(0, 0, 0, 0.15);
+  --pill-code-bg: rgba(15, 23, 42, 0.08);
+  --pill-code-text: #0f172a;
+
+  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.06), 0 6px 16px rgba(0, 0, 0, 0.04);
+  --shadow-modal: 0 20px 45px -10px rgba(0, 0, 0, 0.18);
 }
 
 [data-theme='dark'] {
@@ -31,8 +34,8 @@
   --bg-base: #090a0f;
   --surface-card: #12131a;
   --surface-card-hover: #181924;
-  --surface-border: rgba(255, 255, 255, 0.08);
-  --surface-border-strong: rgba(255, 255, 255, 0.18);
+  --surface-border: rgba(255, 255, 255, 0.09);
+  --surface-border-strong: rgba(255, 255, 255, 0.2);
 
   --text-main: #ffffff;
   --text-muted: #a1a1aa;
@@ -42,8 +45,11 @@
   --accent-primary-text: #090a0f;
   --accent-secondary: rgba(255, 255, 255, 0.06);
 
-  --badge-bg: rgba(255, 255, 255, 0.05);
-  --badge-border: rgba(255, 255, 255, 0.1);
+  --badge-bg: rgba(255, 255, 255, 0.06);
+  --badge-border: rgba(255, 255, 255, 0.12);
+
+  --pill-code-bg: rgba(255, 255, 255, 0.1);
+  --pill-code-text: #ffffff;
 
   --shadow-card: 0 4px 20px rgba(0, 0, 0, 0.5);
   --shadow-modal: 0 25px 60px rgba(0, 0, 0, 0.85);
@@ -75,7 +81,7 @@ h1, h2, h3, h4, h5, h6, .font-heading {
   border: 1px solid var(--surface-border);
   border-radius: 1rem;
   box-shadow: var(--shadow-card);
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .clean-card:hover {
@@ -87,17 +93,21 @@ h1, h2, h3, h4, h5, h6, .font-heading {
   border: 1px solid var(--surface-border);
   border-radius: 1rem;
   box-shadow: var(--shadow-card);
-  transition: all 0.18s ease;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
   cursor: pointer;
 }
 
 .clean-card-interactive:hover {
   background-color: var(--surface-card-hover);
   border-color: var(--surface-border-strong);
-  transform: translateY(-1px);
+  transform: translateY(-2px);
 }
 
-/* High Contrast Primary Button (White on Dark, Black on Light) */
+.clean-card-interactive:active {
+  transform: translateY(0) scale(0.99);
+}
+
+/* High Contrast Primary Button with Micro-Animation */
 .btn-primary {
   display: inline-flex;
   align-items: center;
@@ -112,17 +122,20 @@ h1, h2, h3, h4, h5, h6, .font-heading {
   border-radius: 0.75rem;
   border: none;
   cursor: pointer;
-  transition: all 0.15s ease;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+  transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+  user-select: none;
 }
 
 .btn-primary:hover {
-  opacity: 0.92;
-  transform: translateY(-1px);
+  opacity: 0.94;
+  transform: translateY(-1.5px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
 }
 
 .btn-primary:active {
-  transform: translateY(0);
+  transform: translateY(0) scale(0.97);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
 }
 
 /* Secondary Button (Frosted White Border) */
@@ -140,12 +153,18 @@ h1, h2, h3, h4, h5, h6, .font-heading {
   border-radius: 0.75rem;
   border: 1px solid var(--surface-border);
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  user-select: none;
 }
 
 .btn-secondary:hover {
   background-color: var(--surface-card-hover);
   border-color: var(--surface-border-strong);
+  transform: translateY(-1.5px);
+}
+
+.btn-secondary:active {
+  transform: translateY(0) scale(0.97);
 }
 
 /* Input Fields */
@@ -157,11 +176,12 @@ h1, h2, h3, h4, h5, h6, .font-heading {
   padding: 0.625rem 0.875rem;
   font-size: 0.875rem;
   outline: none;
-  transition: border-color 0.15s ease;
+  transition: all 0.18s ease;
 }
 
 .input-minimal:focus {
   border-color: var(--accent-primary);
+  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.2);
 }
 
 /* Subtle Badge */
@@ -176,6 +196,77 @@ h1, h2, h3, h4, h5, h6, .font-heading {
   background-color: var(--badge-bg);
   border: 1px solid var(--badge-border);
   color: var(--text-muted);
+}
+
+/* Code & Subject Pills (High contrast in both light and dark mode) */
+.pill-code {
+  display: inline-flex;
+  align-items: center;
+  font-family: monospace;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  padding: 0.125rem 0.375rem;
+  border-radius: 0.375rem;
+  background-color: var(--pill-code-bg);
+  color: var(--pill-code-text);
+  border: 1px solid var(--surface-border);
+}
+
+/* Keyframe Animations & Micro-Interactions */
+@keyframes fadeInScale {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes slideUpFade {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes floatSubtle {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes pulseGlow {
+  0%, 100% {
+    opacity: 0.8;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.animate-fade-in-scale {
+  animation: fadeInScale 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-slide-up {
+  animation: slideUpFade 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-float {
+  animation: floatSubtle 4s ease-in-out infinite;
+}
+
+.animate-pulse-glow {
+  animation: pulseGlow 3s ease-in-out infinite;
 }
 
 /* Clean Custom Scrollbar */

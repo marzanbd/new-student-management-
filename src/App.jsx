@@ -9,31 +9,58 @@ import SubjectsManager from './views/SubjectsManager';
 import TasksView from './views/TasksView';
 import Profile from './views/Profile';
 import LandingPage from './views/LandingPage';
+import AuthPage from './views/AuthPage';
 import AuthModal from './components/AuthModal';
 import PomodoroModal from './components/PomodoroModal';
+import SmartRoutineGeneratorModal from './components/SmartRoutineGeneratorModal';
 import ToastContainer from './components/ToastContainer';
 import ErrorBoundary from './components/ErrorBoundary';
 
 function MainRouter() {
-  const { viewMode } = useRoutine();
+  const { viewMode, switchViewMode, isGeneratorOpen, setIsGeneratorOpen, currentUser, profile } = useRoutine();
   const [currentTab, setCurrentTab] = useState('dashboard');
   const [isPomodoroOpen, setIsPomodoroOpen] = useState(false);
   const [selectedPomodoroTask, setSelectedPomodoroTask] = useState(null);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [authModalTab, setAuthModalTab] = useState('signin');
+
+  const handleOpenAuth = (tab = 'signin') => {
+    setAuthModalTab(tab);
+    switchViewMode('auth', tab);
+  };
 
   const handleOpenPomodoro = (task = null) => {
     setSelectedPomodoroTask(task);
     setIsPomodoroOpen(true);
   };
 
+  // If visitor is on dedicated Auth Page
+  if (viewMode === 'auth') {
+    return (
+      <>
+        <AuthPage onBackToHome={() => switchViewMode('landing')} />
+        <ToastContainer />
+      </>
+    );
+  }
+
   // If visitor is on public Landing Page
   if (viewMode === 'landing') {
     return (
       <>
-        <LandingPage onOpenAuth={() => setIsAuthModalOpen(true)} />
+        <LandingPage
+          onOpenAuth={handleOpenAuth}
+          onOpenGenerator={() => setIsGeneratorOpen(true)}
+        />
         <AuthModal
+          key={authModalTab}
           isOpen={isAuthModalOpen}
+          initialTab={authModalTab}
           onClose={() => setIsAuthModalOpen(false)}
+        />
+        <SmartRoutineGeneratorModal
+          isOpen={isGeneratorOpen}
+          onClose={() => setIsGeneratorOpen(false)}
         />
         <ToastContainer />
       </>
@@ -92,8 +119,17 @@ function MainRouter() {
 
       {/* Global Auth Modal */}
       <AuthModal
+        key={authModalTab}
         isOpen={isAuthModalOpen}
+        initialTab={authModalTab}
         onClose={() => setIsAuthModalOpen(false)}
+      />
+
+      {/* Smart Routine Generator Modal (All Polytechnic Shift & Notes Builder) */}
+      <SmartRoutineGeneratorModal
+        key={`${currentUser?.id || 'guest'}-${profile?.department}-${profile?.shift}-${isGeneratorOpen}`}
+        isOpen={isGeneratorOpen}
+        onClose={() => setIsGeneratorOpen(false)}
       />
 
       {/* Floating Notifications */}

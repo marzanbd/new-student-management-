@@ -4,13 +4,13 @@ import {
   CheckSquare,
   BookOpen,
   Settings,
-  Home,
-  Target
+  Target,
+  Home
 } from 'lucide-react';
 import { useRoutine } from '../context/useRoutine';
 
 export default function Navigation({ currentTab, setTab }) {
-  const { switchViewMode, todayFocusMinutes } = useRoutine();
+  const { todayFocusMinutes, profile, switchViewMode } = useRoutine();
 
   const navItems = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -31,12 +31,12 @@ export default function Navigation({ currentTab, setTab }) {
               <div className="w-8 h-8 rounded-lg bg-[var(--accent-primary)] text-[var(--accent-primary-text)] flex items-center justify-center font-bold text-sm tracking-tighter">
                 PR
               </div>
-              <div>
+              <div className="min-w-0">
                 <div className="font-heading font-bold text-sm leading-tight text-[var(--text-main)]">
                   PolyRoutine
                 </div>
-                <div className="text-[10px] text-[var(--text-subtle)] font-medium">
-                  CST 4th Semester
+                <div className="text-[10px] text-[var(--text-subtle)] font-medium truncate">
+                  {profile?.department?.split(' ')[0] || 'Polytechnic'} • {profile?.semester?.replace(' Semester', '') || 'OS'}
                 </div>
               </div>
             </div>
@@ -62,17 +62,18 @@ export default function Navigation({ currentTab, setTab }) {
                 </button>
               );
             })}
+          </nav>
 
-            {/* Quick Home / Landing Page Link */}
+          {/* Jump to Landing Page */}
+          <div className="pt-3 mt-3 border-t border-[var(--surface-border)]">
             <button
               onClick={() => switchViewMode('landing')}
-              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-medium text-[var(--text-subtle)] hover:text-white hover:bg-[var(--surface-card)] transition-all text-left cursor-pointer mt-2"
-              title="Return to Public Landing Page"
+              className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--surface-card)] transition-colors text-left cursor-pointer"
             >
               <Home size={16} />
               <span>Landing Page</span>
             </button>
-          </nav>
+          </div>
         </div>
 
         {/* Strictly Sticky / Pinned to Bottom Target Card */}
@@ -123,12 +124,11 @@ export default function Navigation({ currentTab, setTab }) {
             </button>
           );
         })}
-
         <button
           onClick={() => switchViewMode('landing')}
-          className="flex flex-col items-center py-1.5 px-3 rounded-lg text-[10px] font-medium text-[var(--text-subtle)] hover:text-white"
+          className="flex flex-col items-center py-1.5 px-3 rounded-lg text-[10px] font-medium text-[var(--text-subtle)] hover:text-[var(--text-muted)] transition-all"
         >
-          <Home size={18} className="mb-0.5 text-[var(--text-subtle)]" />
+          <Home size={18} className="text-[var(--text-subtle)] mb-0.5" />
           <span>Home</span>
         </button>
       </div>

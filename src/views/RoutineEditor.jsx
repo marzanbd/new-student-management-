@@ -97,14 +97,15 @@ export default function RoutineEditor() {
               Schedule & Timetable Editor
             </h2>
             <p className="text-xs text-[var(--text-muted)] mt-0.5">
-              Customize daily schedules or load 1-click templates for CST 4th Semester
+              Customize daily schedules, generate automatic shift routines, or apply quick day presets
             </p>
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
+
             <button
               onClick={handleOpenAdd}
-              className="btn-primary"
+              className="btn-secondary text-xs py-2 px-3"
             >
               <Plus size={14} />
               <span>Add Time Slot</span>
@@ -112,11 +113,11 @@ export default function RoutineEditor() {
 
             <button
               onClick={resetToDefaultRoutine}
-              className="btn-secondary"
-              title="Reset entire schedule to CST 4th Semester baseline"
+              className="btn-secondary text-xs py-2 px-3"
+              title="Reset schedule to baseline defaults"
             >
               <RotateCcw size={13} />
-              <span>Reset Baseline</span>
+              <span>Reset Routine</span>
             </button>
           </div>
         </div>
@@ -155,11 +156,21 @@ export default function RoutineEditor() {
 
         <div className="flex items-center gap-2 flex-wrap">
           <button
-            onClick={() => applyPresetToDay(activeDay, 'college')}
+            onClick={() => applyPresetToDay(activeDay, 'college_morning')}
             className="px-3 py-1.5 rounded-lg border border-[var(--surface-border)] bg-[var(--surface-card)] hover:border-white/30 text-xs font-medium flex items-center gap-1.5 cursor-pointer text-[var(--text-main)] transition-colors"
+            title="1st Shift College Day (8:00 AM – 1:15 PM)"
           >
-            <School size={13} />
-            <span>College Day (1:30–6:00 PM)</span>
+            <School size={13} className="text-amber-400" />
+            <span>1st Shift Morning (8:00 AM–1:15 PM)</span>
+          </button>
+
+          <button
+            onClick={() => applyPresetToDay(activeDay, 'college_day')}
+            className="px-3 py-1.5 rounded-lg border border-[var(--surface-border)] bg-[var(--surface-card)] hover:border-white/30 text-xs font-medium flex items-center gap-1.5 cursor-pointer text-[var(--text-main)] transition-colors"
+            title="2nd Shift College Day (1:30 PM – 6:00 PM)"
+          >
+            <School size={13} className="text-sky-400" />
+            <span>2nd Shift Day (1:30–6:00 PM)</span>
           </button>
 
           <button
@@ -175,7 +186,7 @@ export default function RoutineEditor() {
             className="px-3 py-1.5 rounded-lg border border-[var(--surface-border)] bg-[var(--surface-card)] hover:border-white/30 text-xs font-medium flex items-center gap-1.5 cursor-pointer text-[var(--text-main)] transition-colors"
           >
             <Code size={13} />
-            <span>Weekend (Python & Projects)</span>
+            <span>Weekend Sprint</span>
           </button>
         </div>
       </div>
@@ -206,7 +217,7 @@ export default function RoutineEditor() {
                         {slot.title}
                       </span>
                       {subject && (
-                        <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-white/10 text-white border border-white/15">
+                        <span className="pill-code">
                           {subject.code}
                         </span>
                       )}
@@ -220,14 +231,14 @@ export default function RoutineEditor() {
                 <div className="flex items-center gap-1 shrink-0">
                   <button
                     onClick={() => handleOpenEdit(slot)}
-                    className="p-1.5 rounded text-[var(--text-muted)] hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                    className="p-1.5 rounded text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--surface-card-hover)] transition-colors cursor-pointer"
                     title="Edit slot"
                   >
                     <Edit2 size={13} />
                   </button>
                   <button
                     onClick={() => deleteRoutineSlot(activeDay, slot.id)}
-                    className="p-1.5 rounded text-[var(--text-muted)] hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                    className="p-1.5 rounded text-[var(--text-muted)] hover:text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer"
                     title="Delete slot"
                   >
                     <Trash2 size={13} />

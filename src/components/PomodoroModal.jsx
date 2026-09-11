@@ -83,7 +83,7 @@ export default function PomodoroModal({ isOpen, onClose, selectedTask }) {
               className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-all cursor-pointer ${
                 mode === m.id
                   ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-text)] font-semibold'
-                  : 'text-[var(--text-muted)] hover:text-white'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
               }`}
             >
               {m.label}
@@ -100,8 +100,8 @@ export default function PomodoroModal({ isOpen, onClose, selectedTask }) {
                 cx="50"
                 cy="50"
                 r="44"
-                className="text-white/10 stroke-current"
-                strokeWidth="4"
+                className="text-slate-200 dark:text-white/10 stroke-current"
+                strokeWidth="5"
                 fill="transparent"
               />
               {/* Progress Circle */}
@@ -109,8 +109,8 @@ export default function PomodoroModal({ isOpen, onClose, selectedTask }) {
                 cx="50"
                 cy="50"
                 r="44"
-                className="text-white stroke-current transition-all duration-300"
-                strokeWidth="4"
+                className="text-slate-900 dark:text-white stroke-current transition-all duration-300"
+                strokeWidth="5"
                 strokeDasharray={2 * Math.PI * 44}
                 strokeDashoffset={2 * Math.PI * 44 * (1 - progressPercent / 100)}
                 strokeLinecap="round"

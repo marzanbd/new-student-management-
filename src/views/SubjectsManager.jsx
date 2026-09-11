@@ -3,7 +3,7 @@ import { useRoutine } from '../context/useRoutine';
 import { Plus, Trash2, Edit2, Clock } from 'lucide-react';
 
 export default function SubjectsManager() {
-  const { subjects, addSubject, updateSubject, deleteSubject, weeklyRoutine } = useRoutine();
+  const { subjects, addSubject, updateSubject, deleteSubject, weeklyRoutine, profile } = useRoutine();
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
@@ -59,20 +59,23 @@ export default function SubjectsManager() {
       <div className="clean-card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="text-xl font-bold tracking-tight text-[var(--text-main)]">
-            CST 4th Semester Subjects
+            {profile?.department || 'Curriculum'} • {profile?.semester || 'Semester'} Subjects
           </h2>
           <p className="text-xs text-[var(--text-muted)] mt-0.5">
-            Manage your academic curriculum, course codes, and assigned study allocations
+            Manage your academic courses, practical lab codes, and study session allocations
           </p>
         </div>
 
-        <button
-          onClick={handleOpenAdd}
-          className="btn-primary"
-        >
-          <Plus size={14} />
-          <span>Add Subject</span>
-        </button>
+        <div className="flex items-center gap-2 flex-wrap">
+
+          <button
+            onClick={handleOpenAdd}
+            className="btn-secondary text-xs py-2 px-3"
+          >
+            <Plus size={14} />
+            <span>Add Subject</span>
+          </button>
+        </div>
       </div>
 
       {/* Grid of Subject Cards */}
@@ -87,14 +90,14 @@ export default function SubjectsManager() {
             >
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-mono font-bold px-2 py-0.5 rounded bg-white/10 text-white border border-white/15">
+                  <span className="pill-code text-xs px-2 py-0.5">
                     {sub.code}
                   </span>
 
                   <div className="flex items-center gap-1">
                     <button
                       onClick={() => handleOpenEdit(sub)}
-                      className="p-1.5 rounded text-[var(--text-muted)] hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                      className="p-1.5 rounded text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--surface-card-hover)] transition-colors cursor-pointer"
                       title="Edit subject"
                     >
                       <Edit2 size={13} />
@@ -120,7 +123,7 @@ export default function SubjectsManager() {
                   <span>{weeklySlots} sessions / week</span>
                 </span>
                 <span className="text-[11px] font-mono text-[var(--text-subtle)]">
-                  CST-4
+                  {profile?.department?.split(' ')[0] || 'Poly'}
                 </span>
               </div>
             </div>

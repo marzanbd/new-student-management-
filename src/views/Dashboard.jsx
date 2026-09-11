@@ -22,6 +22,7 @@ export default function Dashboard({ setTab, onOpenPomodoro }) {
     tasks,
     toggleTaskStatus,
     todayFocusMinutes,
+    profile,
     DAYS_OF_WEEK
   } = useRoutine();
 
@@ -118,8 +119,8 @@ export default function Dashboard({ setTab, onOpenPomodoro }) {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
           <div className="space-y-2">
             <div className="flex items-center gap-2">
-              <span className="badge-minimal text-white bg-white/10 border-white/20">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              <span className="badge-minimal text-[var(--text-main)] font-semibold border-[var(--surface-border-strong)]">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                 {activeSlot ? 'Current Session' : 'Next Up'}
               </span>
               {activeSlot && (
@@ -276,7 +277,7 @@ export default function Dashboard({ setTab, onOpenPomodoro }) {
                     key={slot.id}
                     className={`clean-card p-3 sm:p-3.5 flex items-center justify-between gap-3 transition-all ${
                       isCurrent
-                        ? 'border-white/40 bg-white/[0.04]'
+                        ? 'border-[var(--accent-primary)] bg-[var(--surface-card-hover)] shadow-sm'
                         : isCompleted
                         ? 'opacity-60 bg-[var(--surface-card)]'
                         : ''
@@ -286,35 +287,35 @@ export default function Dashboard({ setTab, onOpenPomodoro }) {
                       {/* Completion Checkmark */}
                       <button
                         onClick={() => toggleSlotCompleted(slot.id)}
-                        className="p-1 text-[var(--text-muted)] hover:text-white transition-colors cursor-pointer shrink-0"
+                        className="p-1 text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer shrink-0"
                         title={isCompleted ? 'Mark incomplete' : 'Mark complete'}
                       >
                         {isCompleted ? (
-                          <CheckCircle2 size={18} className="text-emerald-400" />
+                          <CheckCircle2 size={18} className="text-emerald-500" />
                         ) : (
                           <Circle size={18} />
                         )}
                       </button>
 
                       {/* Time interval */}
-                      <div className="font-mono text-xs text-[var(--text-muted)] w-24 shrink-0">
+                      <div className="font-mono text-xs text-[var(--text-muted)] w-24 shrink-0 font-medium">
                         {slot.start} – {slot.end}
                       </div>
 
                       {/* Title & Subject Code */}
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className={`text-xs font-medium truncate ${isCompleted ? 'line-through text-[var(--text-muted)]' : 'text-[var(--text-main)]'}`}>
+                          <span className={`text-xs font-semibold truncate ${isCompleted ? 'line-through text-[var(--text-muted)]' : 'text-[var(--text-main)]'}`}>
                             {slot.title}
                           </span>
                           {subject && (
-                            <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-white/10 text-white border border-white/15">
+                            <span className="pill-code">
                               {subject.code}
                             </span>
                           )}
                           {isCurrent && (
-                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-400/10 text-emerald-400 border border-emerald-400/20">
-                              Active
+                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                              Active Now
                             </span>
                           )}
                         </div>
@@ -325,7 +326,7 @@ export default function Dashboard({ setTab, onOpenPomodoro }) {
                     {(slot.category === 'study' || slot.category === 'skill') && (
                       <button
                         onClick={() => onOpenPomodoro(slot)}
-                        className="p-1.5 rounded text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+                        className="p-1.5 rounded text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--surface-card-hover)] transition-colors cursor-pointer shrink-0"
                         title="Start focus timer for this session"
                       >
                         <Play size={13} fill="currentColor" />
@@ -340,7 +341,7 @@ export default function Dashboard({ setTab, onOpenPomodoro }) {
           <div className="pt-2 flex justify-end">
             <button
               onClick={() => setTab('routine')}
-              className="text-xs text-[var(--text-muted)] hover:text-white flex items-center gap-1 transition-colors cursor-pointer"
+              className="text-xs text-[var(--text-muted)] hover:text-[var(--text-main)] flex items-center gap-1 transition-colors cursor-pointer font-medium"
             >
               <span>Manage full 7-day schedule</span>
               <ArrowRight size={12} />
@@ -358,7 +359,7 @@ export default function Dashboard({ setTab, onOpenPomodoro }) {
               </h3>
               <button
                 onClick={() => setTab('tasks')}
-                className="text-[11px] text-[var(--text-subtle)] hover:text-white"
+                className="text-[11px] text-[var(--text-subtle)] hover:text-[var(--text-main)] font-medium"
               >
                 View all ({tasks.length})
               </button>
@@ -378,18 +379,18 @@ export default function Dashboard({ setTab, onOpenPomodoro }) {
                     <div className="flex items-center gap-2 min-w-0">
                       <button
                         onClick={() => toggleTaskStatus(task.id)}
-                        className="text-[var(--text-muted)] hover:text-white cursor-pointer"
+                        className="text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
                       >
                         <Circle size={14} />
                       </button>
-                      <span className="text-xs text-[var(--text-main)] truncate">
+                      <span className="text-xs text-[var(--text-main)] truncate font-medium">
                         {task.title}
                       </span>
                     </div>
 
                     <button
                       onClick={() => onOpenPomodoro(task)}
-                      className="text-[var(--text-muted)] hover:text-white p-1 cursor-pointer"
+                      className="text-[var(--text-muted)] hover:text-[var(--text-main)] p-1 cursor-pointer"
                       title="Focus on this task"
                     >
                       <Play size={11} fill="currentColor" />
@@ -400,15 +401,15 @@ export default function Dashboard({ setTab, onOpenPomodoro }) {
             </div>
           </div>
 
-          {/* CST 4th Semester Subjects */}
+          {/* Academic Subjects */}
           <div className="clean-card p-4 space-y-3">
             <div className="flex items-center justify-between">
               <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                Semester 4 Subjects
+                {profile?.semester || 'Semester'} Subjects
               </h3>
               <button
                 onClick={() => setTab('subjects')}
-                className="text-[11px] text-[var(--text-subtle)] hover:text-white"
+                className="text-[11px] text-[var(--text-subtle)] hover:text-[var(--text-main)] font-medium"
               >
                 Manage
               </button>
@@ -418,12 +419,12 @@ export default function Dashboard({ setTab, onOpenPomodoro }) {
               {subjects.map((sub) => (
                 <div
                   key={sub.id}
-                  className="p-2 rounded-lg border border-[var(--surface-border)] bg-[var(--bg-base)] text-xs"
+                  className="p-2.5 rounded-lg border border-[var(--surface-border)] bg-[var(--bg-base)] text-xs"
                 >
-                  <div className="font-mono text-[10px] font-bold text-white/70">
+                  <div className="pill-code mb-1">
                     {sub.code}
                   </div>
-                  <div className="font-medium text-[var(--text-main)] truncate text-[11px] mt-0.5">
+                  <div className="font-semibold text-[var(--text-main)] truncate text-[11px]">
                     {sub.name}
                   </div>
                 </div>
