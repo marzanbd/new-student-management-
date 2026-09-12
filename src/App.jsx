@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { RoutineProvider } from './context/RoutineContext';
 import { useRoutine } from './context/useRoutine';
 import Navigation from './components/Navigation';
@@ -88,32 +89,74 @@ function MainRouter() {
         {/* Top Header with Account Profile */}
         <Header onOpenSettings={() => setCurrentTab('profile')} />
 
-        {/* Workstation Views */}
+        {/* Workstation Views with Fluid Page Transitions */}
         <main className="flex-1 pb-20 md:pb-8">
-          {currentTab === 'dashboard' && (
-            <Dashboard
-              setTab={setCurrentTab}
-              onOpenPomodoro={() => handleOpenPomodoro()}
-            />
-          )}
+          <AnimatePresence mode="wait">
+            {currentTab === 'dashboard' && (
+              <motion.div
+                key="dashboard"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.18, ease: 'easeOut' }}
+              >
+                <Dashboard
+                  setTab={setCurrentTab}
+                  onOpenPomodoro={() => handleOpenPomodoro()}
+                />
+              </motion.div>
+            )}
 
-          {currentTab === 'routine' && (
-            <RoutineEditor />
-          )}
+            {currentTab === 'routine' && (
+              <motion.div
+                key="routine"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.18, ease: 'easeOut' }}
+              >
+                <RoutineEditor />
+              </motion.div>
+            )}
 
-          {currentTab === 'tasks' && (
-            <TasksView
-              onOpenPomodoroForTask={(task) => handleOpenPomodoro(task)}
-            />
-          )}
+            {currentTab === 'tasks' && (
+              <motion.div
+                key="tasks"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.18, ease: 'easeOut' }}
+              >
+                <TasksView
+                  onOpenPomodoroForTask={(task) => handleOpenPomodoro(task)}
+                />
+              </motion.div>
+            )}
 
-          {currentTab === 'subjects' && (
-            <SubjectsManager />
-          )}
+            {currentTab === 'subjects' && (
+              <motion.div
+                key="subjects"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.18, ease: 'easeOut' }}
+              >
+                <SubjectsManager />
+              </motion.div>
+            )}
 
-          {currentTab === 'profile' && (
-            <Profile />
-          )}
+            {currentTab === 'profile' && (
+              <motion.div
+                key="profile"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.18, ease: 'easeOut' }}
+              >
+                <Profile />
+              </motion.div>
+            )}
+          </AnimatePresence>
         </main>
       </div>
 

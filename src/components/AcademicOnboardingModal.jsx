@@ -1,4 +1,4 @@
-import { useState, useId } from 'react';
+import { useState, useId, useRef, useEffect } from 'react';
 import { useRoutine } from '../context/useRoutine';
 import confetti from 'canvas-confetti';
 import {
@@ -13,7 +13,12 @@ import {
   X,
   Code2,
   ArrowRight,
-  ArrowLeft
+  ArrowLeft,
+  Check,
+  ChevronDown,
+  User,
+  GraduationCap,
+  Building2
 } from 'lucide-react';
 import {
   POLYTECHNIC_INSTITUTES,
@@ -28,27 +33,54 @@ import {
 } from '../data/btebCurriculumData';
 
 export default function AcademicOnboardingModal({ isOpen, onClose }) {
-  const { currentUser, profile, completeOnboarding, showToast } = useRoutine();
+  const { currentUser, profile, subjects, completeOnboarding, showToast } = useRoutine();
+
+  const isAlreadyOnboarded = Boolean(profile?.hasCompletedOnboarding);
+  const initialDeptId =
+    profile?.departmentId ||
+    POLYTECHNIC_TECHNOLOGIES.find((t) => t.name === profile?.department || t.shortName === profile?.department)?.id ||
+    'cst';
 
   // Primary wizard state: 'profile' -> 'subjects' -> 'skills' -> 'loading'
   const [stage, setStage] = useState('profile');
 
+  // Helper to extract clean student name without displaying raw emails
+  const getCleanInitialName = () => {
+    const raw = profile?.name || currentUser?.name || currentUser?.displayName || '';
+    if (raw && !raw.includes('@')) return raw;
+    return '';
+  };
+
   // Stage 1: Form State
-  const [studentName, setStudentName] = useState(
-    currentUser?.name || profile?.name || 'Polytechnic Student'
-  );
+  const [studentName, setStudentName] = useState(getCleanInitialName);
   const [polytechnic, setPolytechnic] = useState(
     profile?.polytechnic || 'Dhaka Polytechnic Institute'
   );
-  const [departmentId, setDepartmentId] = useState(profile?.departmentId || 'cst');
+  const [departmentId, setDepartmentId] = useState(initialDeptId);
   const [semester, setSemester] = useState(profile?.semester || '4th Semester');
   const [shift, setShift] = useState(profile?.shift || 'morning');
-  const [studentStatus, setStudentStatus] = useState(profile?.studentStatus || 'regular'); // 'regular' or 'irregular'
+  const [studentStatus, setStudentStatus] = useState(
+    profile?.studentStatus || (profile?.isIrregular ? 'irregular' : 'regular')
+  ); // 'regular' or 'irregular'
+
+  // Polytechnic Combobox State
+  const [isPolyDropdownOpen, setIsPolyDropdownOpen] = useState(false);
   const [polySearch, setPolySearch] = useState('');
+  const [polyCityFilter, setPolyCityFilter] = useState('All');
+  const polyDropdownRef = useRef(null);
+
+  // Department Combobox State
+  const [isDeptDropdownOpen, setIsDeptDropdownOpen] = useState(false);
+  const [deptSearch, setDeptSearch] = useState('');
+  const [deptCategoryFilter, setDeptCategoryFilter] = useState('All');
+  const deptDropdownRef = useRef(null);
 
   // Stage 2: Subjects State
   const [subjectsList, setSubjectsList] = useState(() => {
-    return getRecommendedSubjects(profile?.departmentId || 'cst', profile?.semester || '4th Semester');
+    if (subjects && Array.isArray(subjects) && subjects.length > 0) {
+      return subjects;
+    }
+    return getRecommendedSubjects(initialDeptId, profile?.semester || '4th Semester');
   });
   const [catalogSearchQuery, setCatalogSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState([]);
@@ -56,21 +88,188 @@ export default function AcademicOnboardingModal({ isOpen, onClose }) {
   const [isReferredCheckbox, setIsReferredCheckbox] = useState(false);
 
   // Stage 3: Optional Skills State
-  const [selectedSkills, setSelectedSkills] = useState([]);
+  const [selectedSkills, setSelectedSkills] = useState(profile?.skills || []);
 
   // Stage 4: Loading Screen Step Tracker
   const [loadingStep, setLoadingStep] = useState(1);
   const [loadingProgress, setLoadingProgress] = useState(15);
 
-  const polyInputId = useId();
   const searchInputId = useId();
   const manualSubInputId = useId();
 
+  // Close polytechnic and department dropdowns on outside click
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (polyDropdownRef.current && !polyDropdownRef.current.contains(e.target)) {
+        setIsPolyDropdownOpen(false);
+      }
+      if (deptDropdownRef.current && !deptDropdownRef.current.contains(e.target)) {
+        setIsDeptDropdownOpen(false);
+      }
+    };
+    if (isPolyDropdownOpen || isDeptDropdownOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [isPolyDropdownOpen, isDeptDropdownOpen]);
+
   if (!isOpen) return null;
 
-  // Filter polytechnic institutes
-  const filteredInstitutes = POLYTECHNIC_INSTITUTES.filter((inst) =>
-    inst.toLowerCase().includes(polySearch.toLowerCase())
+  // Filter polytechnic institutes by search query and city chip
+  const filteredInstitutes = POLYTECHNIC_INSTITUTES.filter((inst) => {
+    const matchesSearch = !polySearch.trim() || inst.toLowerCase().includes(polySearch.toLowerCase());
+    if (!matchesSearch) return false;
+    if (polyCityFilter === 'All') return true;
+    if (polyCityFilter === 'Mohila') return inst.toLowerCase().includes('mohila');
+    return inst.toLowerCase().includes(polyCityFilter.toLowerCase());
+  });
+
+  // Filter polytechnic technologies by search query and category
+  const filteredTechnologies = POLYTECHNIC_TECHNOLOGIES.filter((t) => {
+    const q = deptSearch.toLowerCase().trim();
+    const matchesSearch =
+      !q ||
+      t.name.toLowerCase().includes(q) ||
+      t.shortName.toLowerCase().includes(q) ||
+      t.code.toLowerCase().includes(q) ||
+      t.id.toLowerCase().includes(q);
+
+    if (!matchesSearch) return false;
+    if (deptCategoryFilter === 'All') return true;
+    if (deptCategoryFilter === 'Computing') return t.id === 'cst' || t.id === 'telecom';
+    if (deptCategoryFilter === 'Civil') return t.id === 'civil' || t.id === 'architecture' || t.id === 'environmental';
+    if (deptCategoryFilter === 'Electrical') return t.id === 'electrical' || t.id === 'electronics' || t.id === 'power' || t.id === 'electro_medical' || t.id === 'mechatronics';
+    if (deptCategoryFilter === 'Mechanical') return t.id === 'mechanical' || t.id === 'automobile' || t.id === 'rac';
+    if (deptCategoryFilter === 'Textile') return t.id === 'textile';
+    if (deptCategoryFilter === 'Other') return t.id === 'food' || t.id === 'chemical' || t.id === 'other';
+    return true;
+  });
+
+  const currentSelectedTech =
+    POLYTECHNIC_TECHNOLOGIES.find((t) => t.id === departmentId) || POLYTECHNIC_TECHNOLOGIES[0];
+
+  const renderDepartmentCombobox = () => (
+    <div className="relative" ref={deptDropdownRef}>
+      <label className="block text-xs font-semibold text-[var(--text-muted)] mb-1">
+        Department / Technology (17 BTEB Techs)
+      </label>
+      <button
+        type="button"
+        onClick={() => setIsDeptDropdownOpen((p) => !p)}
+        className="w-full px-3 py-2 rounded-xl border border-[var(--surface-border)] bg-[var(--bg-base)] text-left flex items-center justify-between gap-2 text-xs sm:text-sm text-[var(--text-main)] hover:border-[var(--text-muted)]/50 focus:border-[var(--accent-primary)] cursor-pointer"
+      >
+        <div className="flex items-center gap-2 min-w-0 truncate">
+          <Cpu className="w-4 h-4 text-cyan-400 shrink-0" />
+          <span className="truncate font-medium">
+            {currentSelectedTech?.name?.replace(/ - Code:.*$/, '') || 'Select Department'}
+          </span>
+        </div>
+        <div className="flex items-center gap-1.5 shrink-0">
+          {currentSelectedTech?.code && (
+            <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold bg-cyan-500/15 text-cyan-400 border border-cyan-500/30">
+              {currentSelectedTech.code}
+            </span>
+          )}
+          <ChevronDown
+            className={`w-4 h-4 text-[var(--text-muted)] shrink-0 transition-transform ${
+              isDeptDropdownOpen ? 'rotate-180' : ''
+            }`}
+          />
+        </div>
+      </button>
+
+      {isDeptDropdownOpen && (
+        <div className="absolute z-50 left-0 right-0 top-full mt-1 bg-[var(--surface-card)] border border-[var(--surface-border)] rounded-xl shadow-2xl p-2 space-y-1.5 animate-in fade-in duration-100">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[var(--text-muted)]" />
+            <input
+              type="text"
+              autoFocus
+              value={deptSearch}
+              onChange={(e) => setDeptSearch(e.target.value)}
+              placeholder="Search tech or code..."
+              className="w-full pl-8 pr-6 py-1 rounded-lg border border-[var(--surface-border)] bg-[var(--bg-base)] text-xs text-[var(--text-main)]"
+            />
+            {deptSearch && (
+              <button
+                type="button"
+                onClick={() => setDeptSearch('')}
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-main)]"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            )}
+          </div>
+
+          <div className="flex items-center gap-1 overflow-x-auto no-scrollbar py-0.5 text-[10px]">
+            {['All', 'Computing', 'Civil', 'Electrical', 'Mechanical', 'Textile', 'Other'].map((c) => (
+              <button
+                type="button"
+                key={c}
+                onClick={() => setDeptCategoryFilter(c === deptCategoryFilter ? 'All' : c)}
+                className={`px-2 py-0.5 rounded-md border whitespace-nowrap cursor-pointer transition-colors ${
+                  deptCategoryFilter === c
+                    ? 'bg-cyan-500/20 border-cyan-500/50 text-cyan-400 font-bold'
+                    : 'border-[var(--surface-border)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                }`}
+              >
+                {c}
+              </button>
+            ))}
+          </div>
+
+          <div className="max-h-44 overflow-y-auto space-y-0.5 pr-0.5">
+            {filteredTechnologies.length > 0 ? (
+              filteredTechnologies.map((tech) => {
+                const isSelected = departmentId === tech.id;
+                const cleanTitle = tech.name.replace(/ - Code:.*$/, '');
+                return (
+                  <button
+                    type="button"
+                    key={tech.id}
+                    onClick={() => {
+                      handleDepartmentChange(tech.id);
+                      setIsDeptDropdownOpen(false);
+                      setDeptSearch('');
+                    }}
+                    className={`w-full text-left px-2 py-1.5 rounded-lg flex items-center justify-between text-xs cursor-pointer transition-colors ${
+                      isSelected
+                        ? 'bg-cyan-500/15 text-cyan-400 font-semibold'
+                        : 'text-[var(--text-main)] hover:bg-[var(--surface-border)]/50'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 min-w-0 truncate">
+                      <div
+                        className={`w-6 h-5 rounded flex items-center justify-center text-[10px] font-mono shrink-0 font-bold ${
+                          isSelected
+                            ? 'bg-cyan-500 text-black'
+                            : 'bg-[var(--surface-border)] text-[var(--text-muted)]'
+                        }`}
+                      >
+                        {tech.code}
+                      </div>
+                      <div className="truncate">
+                        <span className="truncate">{cleanTitle}</span>
+                        <span className="ml-1.5 text-[10px] text-[var(--text-muted)] font-mono">
+                          ({tech.shortName})
+                        </span>
+                      </div>
+                    </div>
+                    {isSelected && <Check className="w-3.5 h-3.5 text-cyan-400 shrink-0" />}
+                  </button>
+                );
+              })
+            ) : (
+              <div className="py-2 text-center text-xs text-[var(--text-muted)]">
+                No matching technology found
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
   );
 
   // When changing department or semester, update subject list
@@ -244,10 +443,11 @@ export default function AcademicOnboardingModal({ isOpen, onClose }) {
     // Execute completion in context & Firebase
     const selectedTechObj = POLYTECHNIC_TECHNOLOGIES.find((t) => t.id === departmentId);
     const departmentName = selectedTechObj?.name || 'Computer Science & Technology (CST)';
+    const cleanStudentName = studentName.trim() || profile?.name || currentUser?.name || 'Polytechnic Student';
 
     try {
       await completeOnboarding({
-        name: studentName.trim() || 'Polytechnic Student',
+        name: cleanStudentName.includes('@') ? 'Polytechnic Student' : cleanStudentName,
         polytechnic,
         department: departmentName,
         departmentId,
@@ -270,17 +470,17 @@ export default function AcademicOnboardingModal({ isOpen, onClose }) {
 
   return (
     <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 overflow-y-auto animate-fade-in">
-      <div className="relative w-full max-w-2xl bg-[var(--surface-card)] border border-[var(--surface-border)] rounded-2xl shadow-2xl overflow-hidden my-auto">
+      <div className="relative w-full max-w-4xl bg-[var(--surface-card)] border border-[var(--surface-border)] rounded-2xl shadow-2xl overflow-visible my-auto">
         
         {/* Top Header Glow Bar */}
-        <div className="h-1.5 w-full bg-gradient-to-r from-emerald-500 via-blue-500 to-indigo-500" />
+        <div className="h-1.5 w-full bg-gradient-to-r from-emerald-500 via-blue-500 to-indigo-500 rounded-t-2xl" />
 
         {/* Close Button */}
         {stage !== 'loading' && (
           <button
             type="button"
             onClick={onClose}
-            className="absolute top-4 right-4 p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--surface-border)]/50 transition-all cursor-pointer z-10"
+            className="absolute top-3.5 right-3.5 p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--surface-border)]/50 transition-all cursor-pointer z-20"
             title="Close"
           >
             <X className="w-4 h-4" />
@@ -291,91 +491,146 @@ export default function AcademicOnboardingModal({ isOpen, onClose }) {
         {/* STAGE 1: ACADEMIC PROFILE & STATUS DISCOVERY                */}
         {/* ============================================================ */}
         {stage === 'profile' && (
-          <div className="p-5 sm:p-7 space-y-6">
-            <div className="text-center space-y-1.5">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-semibold">
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>Step 1 of 3: Academic Profile & Shift Setup</span>
+          <div className="p-4 sm:p-6 space-y-4">
+            {/* Header */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[var(--surface-border)] pb-3">
+              <div>
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-[11px] font-bold">
+                  <Sparkles className="w-3 h-3" />
+                  <span>{isAlreadyOnboarded ? 'Academic Profile' : 'Step 1 of 3: Academic Profile & Shift Setup'}</span>
+                </div>
+                <h2 className="text-lg sm:text-xl font-bold text-[var(--text-main)] mt-1">
+                  {isAlreadyOnboarded ? 'Update Academic Profile' : 'Configure Your Polytechnic Profile'}
+                </h2>
               </div>
-              <h2 className="text-xl sm:text-2xl font-bold text-[var(--text-main)]">
-                Configure Your Polytechnic Profile
-              </h2>
-              <p className="text-xs sm:text-sm text-[var(--text-muted)] max-w-md mx-auto">
+              <p className="text-xs text-[var(--text-muted)] max-w-sm sm:text-right">
                 Select your polytechnic institute, department, semester, and official shift to personalize your timetable.
               </p>
             </div>
 
-            <div className="space-y-4">
-              {/* Student Name */}
-              <div>
-                <label className="block text-xs font-semibold text-[var(--text-muted)] mb-1.5">
-                  Full Name (Student Name)
-                </label>
-                <input
-                  type="text"
-                  value={studentName}
-                  onChange={(e) => setStudentName(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--surface-border)] bg-[var(--bg-base)] text-sm text-[var(--text-main)] focus:ring-2 focus:ring-[var(--accent-primary)]/20 focus:border-[var(--accent-primary)] transition-all"
-                  placeholder="Enter your full name"
-                />
-              </div>
-
-              {/* Polytechnic Institute Searchable Selection */}
-              <div>
-                <label htmlFor={polyInputId} className="block text-xs font-semibold text-[var(--text-muted)] mb-1.5">
-                  Polytechnic Institute
-                </label>
-                <div className="relative mb-2">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--text-muted)]" />
-                  <input
-                    id={polyInputId}
-                    type="text"
-                    value={polySearch}
-                    onChange={(e) => setPolySearch(e.target.value)}
-                    placeholder="Search polytechnic (e.g., Dhaka, Chittagong, Sylhet...)"
-                    className="w-full pl-9 pr-3.5 py-2 rounded-lg border border-[var(--surface-border)] bg-[var(--bg-base)] text-xs text-[var(--text-main)] focus:ring-1 focus:ring-[var(--accent-primary)]"
-                  />
-                </div>
-                <select
-                  value={polytechnic}
-                  onChange={(e) => setPolytechnic(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--surface-border)] bg-[var(--bg-base)] text-xs sm:text-sm text-[var(--text-main)] focus:ring-2 focus:ring-[var(--accent-primary)]/20 focus:border-[var(--accent-primary)] transition-all cursor-pointer"
-                >
-                  {filteredInstitutes.map((inst) => (
-                    <option key={inst} value={inst}>
-                      {inst}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Department & Semester Grids */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            {/* 2-Column Wide Grid Layout */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Left Column: Academic Affiliation */}
+              <div className="space-y-3">
+                {/* Full Name */}
                 <div>
-                  <label className="block text-xs font-semibold text-[var(--text-muted)] mb-1.5">
-                    Department / Technology (17 BTEB Techs)
+                  <label className="block text-xs font-semibold text-[var(--text-muted)] mb-1">
+                    Full Name (Student Name)
                   </label>
-                  <select
-                    value={departmentId}
-                    onChange={(e) => handleDepartmentChange(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--surface-border)] bg-[var(--bg-base)] text-xs sm:text-sm text-[var(--text-main)] focus:ring-2 focus:ring-[var(--accent-primary)]/20 focus:border-[var(--accent-primary)] transition-all cursor-pointer"
-                  >
-                    {POLYTECHNIC_TECHNOLOGIES.map((tech) => (
-                      <option key={tech.id} value={tech.id}>
-                        {tech.name}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="relative">
+                    <User className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--text-muted)]" />
+                    <input
+                      type="text"
+                      value={studentName}
+                      onChange={(e) => setStudentName(e.target.value)}
+                      className="w-full pl-9 pr-3 py-2 rounded-xl border border-[var(--surface-border)] bg-[var(--bg-base)] text-xs sm:text-sm text-[var(--text-main)] focus:ring-2 focus:ring-[var(--accent-primary)]/20 focus:border-[var(--accent-primary)] transition-all placeholder:text-[var(--text-muted)]/50"
+                      placeholder="e.g. Sifat Ahmed"
+                    />
+                  </div>
                 </div>
 
+                {/* Searchable Polytechnic Combobox */}
+                <div className="relative" ref={polyDropdownRef}>
+                  <label className="block text-xs font-semibold text-[var(--text-muted)] mb-1">Polytechnic Institute</label>
+                  <button
+                    type="button"
+                    onClick={() => setIsPolyDropdownOpen((p) => !p)}
+                    className="w-full px-3 py-2 rounded-xl border border-[var(--surface-border)] bg-[var(--bg-base)] text-left flex items-center justify-between gap-2 text-xs sm:text-sm text-[var(--text-main)] hover:border-[var(--text-muted)]/50 focus:border-[var(--accent-primary)] cursor-pointer"
+                  >
+                    <div className="flex items-center gap-2 min-w-0 truncate">
+                      <GraduationCap className="w-4 h-4 text-emerald-400 shrink-0" />
+                      <span className="truncate font-medium">{polytechnic || 'Select Institute'}</span>
+                    </div>
+                    <ChevronDown className={`w-4 h-4 text-[var(--text-muted)] shrink-0 transition-transform ${isPolyDropdownOpen ? 'rotate-180' : ''}`} />
+                  </button>
+
+                  {isPolyDropdownOpen && (
+                    <div className="absolute z-50 left-0 right-0 top-full mt-1 bg-[var(--surface-card)] border border-[var(--surface-border)] rounded-xl shadow-2xl p-2 space-y-1.5 animate-in fade-in duration-100">
+                      <div className="relative">
+                        <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[var(--text-muted)]" />
+                        <input
+                          type="text"
+                          autoFocus
+                          value={polySearch}
+                          onChange={(e) => setPolySearch(e.target.value)}
+                          placeholder="Search institute..."
+                          className="w-full pl-8 pr-6 py-1 rounded-lg border border-[var(--surface-border)] bg-[var(--bg-base)] text-xs text-[var(--text-main)]"
+                        />
+                        {polySearch && (
+                          <button type="button" onClick={() => setPolySearch('')} className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--text-muted)]">
+                            <X className="w-3 h-3" />
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-1 overflow-x-auto no-scrollbar py-0.5 text-[10px]">
+                        {['All', 'Dhaka', 'Chittagong', 'Khulna', 'Rajshahi', 'Sylhet', 'Rangpur', 'Mohila'].map((c) => (
+                          <button
+                            type="button"
+                            key={c}
+                            onClick={() => setPolyCityFilter(c === polyCityFilter ? 'All' : c)}
+                            className={`px-2 py-0.5 rounded-md border whitespace-nowrap cursor-pointer ${
+                              polyCityFilter === c ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-400 font-bold' : 'border-[var(--surface-border)] text-[var(--text-muted)]'
+                            }`}
+                          >
+                            {c}
+                          </button>
+                        ))}
+                      </div>
+
+                      <div className="max-h-44 overflow-y-auto space-y-0.5 pr-0.5">
+                        {filteredInstitutes.length > 0 ? (
+                          filteredInstitutes.map((inst) => (
+                            <button
+                              type="button"
+                              key={inst}
+                              onClick={() => {
+                                setPolytechnic(inst);
+                                setIsPolyDropdownOpen(false);
+                                setPolySearch('');
+                              }}
+                              className={`w-full text-left px-2 py-1.5 rounded-lg flex items-center justify-between text-xs cursor-pointer ${
+                                polytechnic === inst ? 'bg-emerald-500/15 text-emerald-400 font-semibold' : 'text-[var(--text-main)] hover:bg-[var(--surface-border)]/50'
+                              }`}
+                            >
+                              <div className="flex items-center gap-1.5 min-w-0 truncate">
+                                <Building2 className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
+                                <span className="truncate">{inst}</span>
+                              </div>
+                              {polytechnic === inst && <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />}
+                            </button>
+                          ))
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPolytechnic(polySearch.trim());
+                              setIsPolyDropdownOpen(false);
+                              setPolySearch('');
+                            }}
+                            className="w-full py-1.5 px-2 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer"
+                          >
+                            <Plus className="w-3 h-3" />
+                            <span>Use &quot;{polySearch.trim()}&quot;</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Row 2: Department & Semester */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {renderDepartmentCombobox()}
+
                 <div>
-                  <label className="block text-xs font-semibold text-[var(--text-muted)] mb-1.5">
+                  <label className="block text-xs font-semibold text-[var(--text-muted)] mb-1">
                     Current Semester
                   </label>
                   <select
                     value={semester}
                     onChange={(e) => handleSemesterChange(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--surface-border)] bg-[var(--bg-base)] text-xs sm:text-sm text-[var(--text-main)] focus:ring-2 focus:ring-[var(--accent-primary)]/20 focus:border-[var(--accent-primary)] transition-all cursor-pointer"
+                    className="w-full px-3 py-2 rounded-xl border border-[var(--surface-border)] bg-[var(--bg-base)] text-xs sm:text-sm text-[var(--text-main)] focus:ring-2 focus:ring-[var(--accent-primary)]/20 focus:border-[var(--accent-primary)] transition-all cursor-pointer font-medium"
                   >
                     {SEMESTERS.map((sem) => (
                       <option key={sem} value={sem}>
@@ -385,13 +640,17 @@ export default function AcademicOnboardingModal({ isOpen, onClose }) {
                   </select>
                 </div>
               </div>
+            </div>
 
-              {/* Student Status: Regular vs Irregular (BTEB Rules) */}
+            {/* Right Column: Status & Shift Configuration */}
+            <div className="space-y-3">
+              {/* Academic Standing (BTEB Status) */}
               <div>
-                <label className="block text-xs font-semibold text-[var(--text-muted)] mb-2">
+                <label className="block text-xs font-semibold text-[var(--text-muted)] mb-1">
                   Academic Standing (BTEB Status)
                 </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="grid grid-cols-2 gap-2">
+                  {/* Regular */}
                   <button
                     type="button"
                     onClick={() => {
@@ -399,73 +658,58 @@ export default function AcademicOnboardingModal({ isOpen, onClose }) {
                       const rec = getRecommendedSubjects(departmentId, semester);
                       setSubjectsList(rec);
                     }}
-                    className={`text-left p-3.5 rounded-xl border transition-all cursor-pointer ${
+                    className={`text-left p-2.5 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-2 ${
                       studentStatus === 'regular'
                         ? 'border-emerald-500 bg-emerald-500/10 ring-1 ring-emerald-500/30'
                         : 'border-[var(--surface-border)] bg-[var(--bg-base)] hover:border-[var(--text-muted)]/50'
                     }`}
                   >
-                    <div className="flex items-center justify-between">
-                      <span className="text-base">🎓</span>
-                      <span
-                        className={`w-4 h-4 rounded-full border flex items-center justify-center ${
-                          studentStatus === 'regular' ? 'border-emerald-500 bg-emerald-500' : 'border-[var(--surface-border)]'
-                        }`}
-                      >
-                        {studentStatus === 'regular' && <div className="w-1.5 h-1.5 rounded-full bg-black" />}
-                      </span>
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="text-lg shrink-0">🎓</span>
+                      <div className="min-w-0">
+                        <p className="font-bold text-xs text-[var(--text-main)]">Regular</p>
+                        <p className="text-[10px] text-[var(--text-muted)] truncate">Standard syllabus</p>
+                      </div>
                     </div>
-                    <p className="font-bold text-xs sm:text-sm text-[var(--text-main)] mt-2">
-                      Regular Student
-                    </p>
-                    <p className="text-[10px] text-emerald-400 mt-0.5 font-medium">
-                      Current Semester + Max 3 Referred Subjects
-                    </p>
-                    <p className="text-[10px] text-[var(--text-muted)] mt-1">
-                      Attends all standard semester classes. BTEB policy permits up to 3 referred exam subjects.
-                    </p>
+                    <span className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center shrink-0 ${
+                      studentStatus === 'regular' ? 'border-emerald-500 bg-emerald-500' : 'border-[var(--surface-border)]'
+                    }`}>
+                      {studentStatus === 'regular' && <div className="w-1.5 h-1.5 rounded-full bg-black" />}
+                    </span>
                   </button>
 
+                  {/* Irregular */}
                   <button
                     type="button"
-                    onClick={() => {
-                      setStudentStatus('irregular');
-                    }}
-                    className={`text-left p-3.5 rounded-xl border transition-all cursor-pointer ${
+                    onClick={() => setStudentStatus('irregular')}
+                    className={`text-left p-2.5 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-2 ${
                       studentStatus === 'irregular'
                         ? 'border-amber-500 bg-amber-500/10 ring-1 ring-amber-500/30'
                         : 'border-[var(--surface-border)] bg-[var(--bg-base)] hover:border-[var(--text-muted)]/50'
                     }`}
                   >
-                    <div className="flex items-center justify-between">
-                      <span className="text-base">⚠️</span>
-                      <span
-                        className={`w-4 h-4 rounded-full border flex items-center justify-center ${
-                          studentStatus === 'irregular' ? 'border-amber-500 bg-amber-500' : 'border-[var(--surface-border)]'
-                        }`}
-                      >
-                        {studentStatus === 'irregular' && <div className="w-1.5 h-1.5 rounded-full bg-black" />}
-                      </span>
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="text-lg shrink-0">⚠️</span>
+                      <div className="min-w-0">
+                        <p className="font-bold text-xs text-[var(--text-main)]">Referred</p>
+                        <p className="text-[10px] text-[var(--text-muted)] truncate">Custom schedule</p>
+                      </div>
                     </div>
-                    <p className="font-bold text-xs sm:text-sm text-[var(--text-main)] mt-2">
-                      Irregular Student
-                    </p>
-                    <p className="text-[10px] text-amber-400 mt-0.5 font-medium">
-                      4+ Referred Subjects / Semester Drop / Repeat
-                    </p>
-                    <p className="text-[10px] text-[var(--text-muted)] mt-1">
-                      Enables full curriculum live search to choose specific subjects across any semester or department.
-                    </p>
+                    <span className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center shrink-0 ${
+                      studentStatus === 'irregular' ? 'border-amber-500 bg-amber-500' : 'border-[var(--surface-border)]'
+                    }`}>
+                      {studentStatus === 'irregular' && <div className="w-1.5 h-1.5 rounded-full bg-black" />}
+                    </span>
                   </button>
                 </div>
               </div>
 
-              {/* Shift Selector (1st Shift Morning vs 2nd Shift Day) */}
+              {/* Shift Selector */}
               <div>
-                <label className="block text-xs font-semibold text-[var(--text-muted)] mb-2">
+                <label className="block text-xs font-semibold text-[var(--text-muted)] mb-1">
                   Official College Shift
                 </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="grid grid-cols-2 gap-2">
                   {SHIFTS.map((s) => {
                     const isSelected = shift === s.id;
                     const isMorning = s.id === 'morning';
@@ -474,242 +718,252 @@ export default function AcademicOnboardingModal({ isOpen, onClose }) {
                         type="button"
                         key={s.id}
                         onClick={() => setShift(s.id)}
-                        className={`text-left p-3.5 rounded-xl border transition-all cursor-pointer ${
+                        className={`text-left p-2.5 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-2 ${
                           isSelected
                             ? 'border-emerald-500 bg-emerald-500/10 ring-1 ring-emerald-500/30'
                             : 'border-[var(--surface-border)] bg-[var(--bg-base)] hover:border-[var(--text-muted)]/50'
                         }`}
                       >
-                        <div className="flex items-center justify-between">
-                          <span className="text-base">{isMorning ? '🌅' : '☀️'}</span>
-                          <span
-                            className={`w-4 h-4 rounded-full border flex items-center justify-center ${
-                              isSelected ? 'border-emerald-500 bg-emerald-500' : 'border-[var(--surface-border)]'
-                            }`}
-                          >
-                            {isSelected && <div className="w-1.5 h-1.5 rounded-full bg-black" />}
-                          </span>
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="text-lg shrink-0">{isMorning ? '🌅' : '☀️'}</span>
+                          <div className="min-w-0">
+                            <p className="font-bold text-xs text-[var(--text-main)]">{isMorning ? '1st Shift (Morning)' : '2nd Shift (Day)'}</p>
+                            <p className="text-[10px] text-emerald-400 font-mono truncate">{s.classTimeRange}</p>
+                          </div>
                         </div>
-                        <p className="font-bold text-xs sm:text-sm text-[var(--text-main)] mt-2">
-                          {s.name}
-                        </p>
-                        <p className="text-[11px] font-semibold text-emerald-400 mt-0.5">
-                          {s.classTimeRange}
-                        </p>
-                        <p className="text-[10px] text-[var(--text-muted)] mt-1 line-clamp-2">
-                          {isMorning
-                            ? 'Classes & labs in morning. Afternoon & evening reserved for self-study and skill tracks.'
-                            : 'Morning for deep self-study. Afternoon classes & evening revision.'}
-                        </p>
+                        <span className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center shrink-0 ${
+                          isSelected ? 'border-emerald-500 bg-emerald-500' : 'border-[var(--surface-border)]'
+                        }`}>
+                          {isSelected && <div className="w-1.5 h-1.5 rounded-full bg-black" />}
+                        </span>
                       </button>
                     );
                   })}
                 </div>
               </div>
-            </div>
 
-            {/* Bottom Controls */}
-            <div className="pt-2 flex justify-end">
-              <button
-                type="button"
-                onClick={() => setStage('subjects')}
-                className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all shadow-md cursor-pointer"
-              >
-                <span>Continue: Select Subjects</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
+              {/* Summary Info Pill */}
+              <div className="p-2.5 rounded-xl border border-[var(--surface-border)] bg-[var(--bg-base)] flex items-center justify-between text-xs text-[var(--text-muted)]">
+                <span>Selected Shift Hours:</span>
+                <span className="font-semibold text-emerald-400 font-mono">
+                  {shift === 'morning' ? '08:00 AM - 01:15 PM' : '01:30 PM - 06:00 PM'}
+                </span>
+              </div>
             </div>
           </div>
-        )}
+
+          {/* Bottom Action */}
+          <div className="pt-2 border-t border-[var(--surface-border)] flex justify-end">
+            <button
+              type="button"
+              onClick={() => setStage('subjects')}
+              className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-black font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all shadow-md shadow-emerald-500/20 cursor-pointer"
+            >
+              <span>Continue: Select Subjects</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
 
         {/* ============================================================ */}
         {/* STAGE 2: BTEB SUBJECTS, LIVE SEARCH & REFERRED TAGS          */}
         {/* ============================================================ */}
         {stage === 'subjects' && (
-          <div className="p-5 sm:p-7 space-y-5">
-            <div className="flex items-center justify-between">
+          <div className="p-4 sm:p-6 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[var(--surface-border)] pb-3">
               <div>
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 text-xs font-semibold">
-                  <BookOpen className="w-3.5 h-3.5" />
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 text-[11px] font-bold">
+                  <BookOpen className="w-3 h-3" />
                   <span>Step 2 of 3: Subject Configuration</span>
                 </div>
-                <h2 className="text-lg sm:text-xl font-bold text-[var(--text-main)] mt-1.5">
+                <h2 className="text-lg sm:text-xl font-bold text-[var(--text-main)] mt-1">
                   Confirm Your Academic & Referred Subjects
                 </h2>
-                <p className="text-xs text-[var(--text-muted)]">
-                  Standard subjects loaded from BTEB Probidhan-2022. You can search, add referred subjects, or remove items.
-                </p>
               </div>
               <button
                 type="button"
                 onClick={() => setStage('profile')}
-                className="text-xs text-[var(--text-muted)] hover:text-[var(--text-main)] flex items-center gap-1 cursor-pointer"
+                className="text-xs text-[var(--text-muted)] hover:text-[var(--text-main)] flex items-center gap-1 cursor-pointer self-start sm:self-auto"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
-                <span>Back</span>
+                <span>Back to Profile</span>
               </button>
             </div>
 
             {/* BTEB Status Indicator Banner */}
-            <div className={`p-3 rounded-xl border flex items-center justify-between gap-3 text-xs ${
+            <div className={`p-2.5 rounded-xl border flex items-center justify-between gap-3 text-xs ${
               studentStatus === 'regular'
                 ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-300'
                 : 'bg-amber-500/10 border-amber-500/20 text-amber-300'
             }`}>
               <div className="flex items-center gap-2 min-w-0">
                 <span className="text-base shrink-0">{studentStatus === 'regular' ? '🎓' : '⚠️'}</span>
-                <div>
-                  <p className="font-bold text-xs text-[var(--text-main)]">
+                <div className="min-w-0">
+                  <p className="font-bold text-xs text-[var(--text-main)] truncate">
                     {studentStatus === 'regular' ? 'Regular Student Mode' : 'Irregular Student Mode (Custom Catalog Search)'}
                   </p>
-                  <p className="text-[11px] text-[var(--text-muted)]">
+                  <p className="text-[10px] text-[var(--text-muted)] truncate">
                     {studentStatus === 'regular'
-                      ? `Standard ${semester} subjects. Max 3 referred subjects allowed (Current referred: ${subjectsList.filter(s => s.isReferred).length}/3).`
-                      : `Custom schedule for 4+ referred subjects or repeaters. Total enrolled subjects: ${subjectsList.length}.`}
+                      ? `Standard ${semester} subjects. Max 3 referred subjects allowed (Referred: ${subjectsList.filter(s => s.isReferred).length}/3).`
+                      : `Custom schedule for 4+ referred subjects or repeaters. Enrolled: ${subjectsList.length}.`}
                   </p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setStage('profile')}
-                className="text-[11px] font-semibold text-[var(--text-main)] underline shrink-0 cursor-pointer"
+                className="text-[10px] font-semibold text-[var(--text-main)] underline shrink-0 cursor-pointer"
               >
-                Change Standing
+                Change
               </button>
             </div>
 
-            {/* LIVE BTEB CATALOG SEARCH ENGINE (Especially for Irregular & Referred) */}
-            <div className="p-3.5 rounded-xl border border-[var(--surface-border)] bg-[var(--bg-base)] space-y-2.5">
-              <label htmlFor={searchInputId} className="block text-xs font-semibold text-[var(--text-muted)]">
-                Search BTEB Master Catalog by 5-Digit Code or Subject Name
-              </label>
-              <div className="relative">
-                <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--text-muted)]" />
-                <input
-                  id={searchInputId}
-                  type="text"
-                  value={catalogSearchQuery}
-                  onChange={(e) => handleCatalogSearch(e.target.value)}
-                  placeholder="Search by code (e.g., 25921, 28541) or name (Math, Java, Drawing)..."
-                  className="w-full pl-9 pr-3 py-2 rounded-lg border border-[var(--surface-border)] bg-[var(--surface-card)] text-xs sm:text-sm text-[var(--text-main)] focus:ring-1 focus:ring-blue-500"
-                />
+            {/* 2-Column Wide Grid Layout */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Left Column: Live Catalog Search & Manual Add */}
+              <div className="space-y-3">
+
+                {/* Search Box */}
+                <div className="p-3 rounded-xl border border-[var(--surface-border)] bg-[var(--bg-base)] space-y-2">
+                  <label htmlFor={searchInputId} className="block text-xs font-semibold text-[var(--text-muted)]">
+                    Search BTEB Master Catalog (Code or Title)
+                  </label>
+                  <div className="relative">
+                    <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--text-muted)]" />
+                    <input
+                      id={searchInputId}
+                      type="text"
+                      value={catalogSearchQuery}
+                      onChange={(e) => handleCatalogSearch(e.target.value)}
+                      placeholder="e.g., 25911, Math, Physics, Drawing..."
+                      className="w-full pl-9 pr-3 py-2 rounded-lg border border-[var(--surface-border)] bg-[var(--surface-card)] text-xs sm:text-sm text-[var(--text-main)] focus:ring-1 focus:ring-blue-500"
+                    />
+                  </div>
+
+                  {/* Referred Tag Checkbox */}
+                  <label className="flex items-center gap-2 cursor-pointer select-none text-xs text-[var(--text-muted)] pt-0.5">
+                    <input
+                      type="checkbox"
+                      checked={isReferredCheckbox}
+                      onChange={(e) => setIsReferredCheckbox(e.target.checked)}
+                      className="rounded border-[var(--surface-border)] text-rose-500 focus:ring-rose-500 w-3.5 h-3.5 cursor-pointer"
+                    />
+                    <span className="flex items-center gap-1">
+                      <AlertTriangle className="w-3.5 h-3.5 text-rose-400" />
+                      <span>Mark newly added subject as Referred Subject</span>
+                    </span>
+                  </label>
+
+                  {/* Live Search Results Dropdown */}
+                  {searchResults.length > 0 && (
+                    <div className="max-h-44 overflow-y-auto space-y-1 border border-[var(--surface-border)] rounded-lg p-1.5 bg-[var(--surface-card)] shadow-lg">
+                      <p className="text-[10px] text-[var(--text-muted)] font-semibold uppercase px-1">
+                        Found {searchResults.length} Matching BTEB Courses (Click to add):
+                      </p>
+                      {searchResults.map((item) => (
+                        <button
+                          type="button"
+                          key={`${item.code}-${item.departmentId}-${item.name}`}
+                          onClick={() => handleSelectCatalogSubject(item)}
+                          className="w-full text-left p-1.5 rounded-md hover:bg-[var(--bg-base)] flex items-center justify-between gap-2 border border-transparent hover:border-[var(--surface-border)] transition-all cursor-pointer text-xs"
+                        >
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span className="text-sm">{item.icon || '📖'}</span>
+                            <div className="min-w-0 truncate">
+                              <span className="font-semibold text-[var(--text-main)] mr-1.5">{item.name}</span>
+                              <span className="text-[10px] font-mono text-emerald-400 bg-emerald-500/10 px-1 py-0.2 rounded">
+                                {item.code}
+                              </span>
+                            </div>
+                          </div>
+                          <span className={`text-[10px] px-1.5 py-0.5 rounded font-medium shrink-0 ${
+                            item.isCommon
+                              ? 'bg-indigo-500/15 text-indigo-400 border border-indigo-500/30'
+                              : 'bg-[var(--surface-border)] text-[var(--text-muted)]'
+                          }`}>
+                            {item.isCommon ? 'Common / All Techs' : item.departmentName}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Manual Subject Input Form */}
+                <form onSubmit={handleAddCustomSubject} className="p-3 rounded-xl border border-[var(--surface-border)] bg-[var(--bg-base)] space-y-2">
+                  <label htmlFor={manualSubInputId} className="block text-[11px] font-medium text-[var(--text-muted)]">
+                    Or Type a Custom Subject Title Manually:
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      id={manualSubInputId}
+                      type="text"
+                      value={customSubjectInput}
+                      onChange={(e) => setCustomSubjectInput(e.target.value)}
+                      placeholder="e.g., Microprocessor Lab, Advanced Surveying..."
+                      className="flex-1 px-3 py-1.5 rounded-lg border border-[var(--surface-border)] bg-[var(--surface-card)] text-xs text-[var(--text-main)]"
+                    />
+                    <button
+                      type="submit"
+                      className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs flex items-center gap-1 cursor-pointer shrink-0"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Add</span>
+                    </button>
+                  </div>
+                </form>
               </div>
 
-              {/* Referred Tag Checkbox */}
-              <label className="flex items-center gap-2 cursor-pointer select-none text-xs text-[var(--text-muted)] pt-0.5">
-                <input
-                  type="checkbox"
-                  checked={isReferredCheckbox}
-                  onChange={(e) => setIsReferredCheckbox(e.target.checked)}
-                  className="rounded border-[var(--surface-border)] text-rose-500 focus:ring-rose-500 w-3.5 h-3.5 cursor-pointer"
-                />
-                <span className="flex items-center gap-1">
-                  <AlertTriangle className="w-3.5 h-3.5 text-rose-400" />
-                  <span>Mark newly added subject as Referred Subject</span>
-                </span>
-              </label>
+              {/* Right Column: Selected Subjects List */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-xs text-[var(--text-muted)] px-1">
+                  <span>Enrolled Subjects: <strong className="text-[var(--text-main)]">{subjectsList.length}</strong></span>
+                  <span className="text-[10px]">Click trash to remove</span>
+                </div>
 
-              {/* Live Search Results Dropdown */}
-              {searchResults.length > 0 && (
-                <div className="max-h-48 overflow-y-auto space-y-1.5 border border-[var(--surface-border)] rounded-lg p-2 bg-[var(--surface-card)] shadow-lg">
-                  <p className="text-[10px] text-[var(--text-muted)] font-semibold uppercase px-1">
-                    Found {searchResults.length} Matching BTEB Courses (Click to add):
-                  </p>
-                  {searchResults.map((item) => (
-                    <button
-                      type="button"
-                      key={`${item.code}-${item.departmentId}-${item.semester}`}
-                      onClick={() => handleSelectCatalogSubject(item)}
-                      className="w-full text-left p-2 rounded-md hover:bg-[var(--bg-base)] flex items-center justify-between gap-2 border border-transparent hover:border-[var(--surface-border)] transition-all cursor-pointer text-xs"
+                {/* Selected Subjects List (Scrollable Cards) */}
+                <div className="max-h-64 overflow-y-auto space-y-1.5 pr-0.5">
+                  {subjectsList.map((sub) => (
+                    <div
+                      key={sub.id}
+                      className="flex items-center justify-between p-2 rounded-xl border border-[var(--surface-border)] bg-[var(--bg-base)] hover:border-[var(--text-muted)]/40 transition-all text-xs"
                     >
                       <div className="flex items-center gap-2 min-w-0">
-                        <span className="text-base">{item.icon || '📖'}</span>
-                        <div className="min-w-0 truncate">
-                          <span className="font-semibold text-[var(--text-main)] mr-1.5">{item.name}</span>
-                          <span className="text-[10px] font-mono text-emerald-400 bg-emerald-500/10 px-1 py-0.2 rounded">
-                            {item.code}
+                        <span className="text-base shrink-0">{sub.icon || '📖'}</span>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="font-semibold text-[var(--text-main)] truncate">
+                              {sub.name}
+                            </span>
+                            {sub.isReferred && (
+                              <span className="px-1.5 py-0.2 rounded bg-rose-500/20 text-rose-400 border border-rose-500/30 text-[10px] font-bold">
+                                Referred
+                              </span>
+                            )}
+                          </div>
+                          <span className="text-[10px] text-[var(--text-muted)] font-mono">
+                            Code: {sub.code || 'BTEB'}
                           </span>
                         </div>
                       </div>
-                      <span className="text-[10px] text-[var(--text-muted)] shrink-0">
-                        {item.departmentName} • {item.semester}
-                      </span>
-                    </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveSubject(sub.id)}
+                        className="p-1 rounded-lg text-[var(--text-muted)] hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer shrink-0"
+                        title="Remove subject"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   ))}
                 </div>
-              )}
-            </div>
-
-            {/* Manual Subject Input Form */}
-            <form onSubmit={handleAddCustomSubject} className="p-3 rounded-xl border border-[var(--surface-border)]/70 bg-[var(--bg-base)]/50 space-y-2">
-              <label htmlFor={manualSubInputId} className="block text-[11px] font-medium text-[var(--text-muted)]">
-                Or Type a Custom Subject Title Manually:
-              </label>
-              <div className="flex gap-2">
-                <input
-                  id={manualSubInputId}
-                  type="text"
-                  value={customSubjectInput}
-                  onChange={(e) => setCustomSubjectInput(e.target.value)}
-                  placeholder="e.g., Microprocessor Lab, Advanced Surveying..."
-                  className="flex-1 px-3 py-1.5 rounded-lg border border-[var(--surface-border)] bg-[var(--surface-card)] text-xs text-[var(--text-main)]"
-                />
-                <button
-                  type="submit"
-                  className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs flex items-center gap-1 cursor-pointer shrink-0"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Add</span>
-                </button>
               </div>
-            </form>
-
-            {/* Subject Count & Badge Summary */}
-            <div className="flex items-center justify-between text-xs text-[var(--text-muted)] px-1">
-              <span>Selected Subjects: <strong className="text-[var(--text-main)]">{subjectsList.length}</strong></span>
-              <span className="text-[11px]">Click trash icon to remove any subject</span>
-            </div>
-
-            {/* Selected Subjects List (Scrollable Cards) */}
-            <div className="max-h-52 overflow-y-auto space-y-2 pr-1">
-              {subjectsList.map((sub) => (
-                <div
-                  key={sub.id}
-                  className="flex items-center justify-between p-2.5 rounded-xl border border-[var(--surface-border)] bg-[var(--bg-base)] hover:border-[var(--text-muted)]/40 transition-all"
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="text-base shrink-0">{sub.icon || '📖'}</span>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="text-xs sm:text-sm font-semibold text-[var(--text-main)] truncate">
-                          {sub.name}
-                        </span>
-                        {sub.isReferred && (
-                          <span className="px-1.5 py-0.2 rounded bg-rose-500/20 text-rose-400 border border-rose-500/30 text-[10px] font-bold">
-                            ⚠️ Referred
-                          </span>
-                        )}
-                      </div>
-                      <span className="text-[10px] text-[var(--text-muted)] font-mono">
-                        Code: {sub.code || 'BTEB'}
-                      </span>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveSubject(sub.id)}
-                    className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer shrink-0"
-                    title="Remove subject"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              ))}
             </div>
 
             {/* Bottom Actions */}
-            <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div className="pt-2 border-t border-[var(--surface-border)] flex flex-col sm:flex-row items-center justify-between gap-3">
               <button
                 type="button"
                 onClick={() => setStage('profile')}
@@ -734,32 +988,24 @@ export default function AcademicOnboardingModal({ isOpen, onClose }) {
         {/* STAGE 3: OPTIONAL PRACTICAL SKILLS SELECTION                 */}
         {/* ============================================================ */}
         {stage === 'skills' && (
-          <div className="p-5 sm:p-7 space-y-5">
-            <div className="flex items-center justify-between">
+          <div className="p-4 sm:p-6 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[var(--surface-border)] pb-3">
               <div>
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-purple-500/10 border border-purple-500/20 text-purple-400 text-xs font-semibold">
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-purple-500/10 border border-purple-500/20 text-purple-400 text-[11px] font-bold">
                   <Code2 className="w-3.5 h-3.5" />
                   <span>Step 3 of 3: Optional Skills Integration</span>
                 </div>
-                <h2 className="text-lg sm:text-xl font-bold text-[var(--text-main)] mt-1.5">
+                <h2 className="text-lg sm:text-xl font-bold text-[var(--text-main)] mt-1">
                   Choose Industry Skills (Optional)
                 </h2>
-                <p className="text-xs text-[var(--text-muted)]">
-                  Select practical skill tracks you want to integrate into your daily self-study schedule. You can skip this step or pick multiple tracks.
-                </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setStage('subjects')}
-                className="text-xs text-[var(--text-muted)] hover:text-[var(--text-main)] flex items-center gap-1 cursor-pointer"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                <span>Back</span>
-              </button>
+              <p className="text-xs text-[var(--text-muted)] max-w-sm sm:text-right">
+                Select practical skill tracks to integrate into your daily self-study schedule. You can skip or pick multiple.
+              </p>
             </div>
 
-            {/* Optional Skills Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-72 overflow-y-auto pr-1">
+            {/* Optional Skills Grid (5 Columns Widescreen) */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2 max-h-64 overflow-y-auto pr-0.5">
               {BTEB_OPTIONAL_SKILLS.map((skill) => {
                 const isSelected = selectedSkills.some((s) => s.id === skill.id);
                 return (
@@ -767,27 +1013,27 @@ export default function AcademicOnboardingModal({ isOpen, onClose }) {
                     type="button"
                     key={skill.id}
                     onClick={() => handleToggleSkill(skill)}
-                    className={`text-left p-3 rounded-xl border transition-all cursor-pointer flex items-start gap-2.5 ${
+                    className={`text-left p-2.5 rounded-xl border transition-all cursor-pointer flex flex-col justify-between gap-2 ${
                       isSelected
                         ? 'border-purple-500 bg-purple-500/10 ring-1 ring-purple-500/30'
                         : 'border-[var(--surface-border)] bg-[var(--bg-base)] hover:border-[var(--text-muted)]/50'
                     }`}
                   >
-                    <span className="text-lg shrink-0 mt-0.5">{skill.icon}</span>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="font-semibold text-xs text-[var(--text-main)] truncate">
-                          {skill.name}
-                        </span>
-                        <span
-                          className={`w-4 h-4 rounded-md border flex items-center justify-center shrink-0 ${
-                            isSelected ? 'border-purple-500 bg-purple-500 text-white' : 'border-[var(--surface-border)]'
-                          }`}
-                        >
-                          {isSelected && <CheckCircle2 className="w-3 h-3 text-white" />}
-                        </span>
-                      </div>
-                      <span className="text-[10px] font-mono text-purple-400 bg-purple-500/10 px-1 py-0.2 rounded mt-0.5 inline-block">
+                    <div className="flex items-center justify-between w-full">
+                      <span className="text-lg">{skill.icon}</span>
+                      <span
+                        className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center shrink-0 ${
+                          isSelected ? 'border-purple-500 bg-purple-500 text-white' : 'border-[var(--surface-border)]'
+                        }`}
+                      >
+                        {isSelected && <Check className="w-2.5 h-2.5 text-white" />}
+                      </span>
+                    </div>
+                    <div>
+                      <p className="font-semibold text-xs text-[var(--text-main)] leading-tight line-clamp-2">
+                        {skill.name}
+                      </p>
+                      <span className="text-[9px] font-mono text-purple-400 bg-purple-500/10 px-1 py-0.2 rounded mt-1 inline-block">
                         {skill.code}
                       </span>
                     </div>
@@ -813,7 +1059,7 @@ export default function AcademicOnboardingModal({ isOpen, onClose }) {
             </div>
 
             {/* Bottom Actions */}
-            <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div className="pt-2 border-t border-[var(--surface-border)] flex flex-col sm:flex-row items-center justify-between gap-3">
               <button
                 type="button"
                 onClick={() => setStage('subjects')}
@@ -822,16 +1068,14 @@ export default function AcademicOnboardingModal({ isOpen, onClose }) {
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span>Back to Subjects</span>
               </button>
-              <div className="flex items-center gap-2 w-full sm:w-auto">
-                <button
-                  type="button"
-                  onClick={handleStartSynthesis}
-                  className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-black font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20 transition-all cursor-pointer"
-                >
-                  <Sparkles className="w-4 h-4" />
-                  <span>Generate Routine & Launch</span>
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={handleStartSynthesis}
+                className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-black font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20 transition-all cursor-pointer"
+              >
+                <Sparkles className="w-4 h-4" />
+                <span>Generate Routine & Launch</span>
+              </button>
             </div>
           </div>
         )}

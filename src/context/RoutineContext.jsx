@@ -335,10 +335,6 @@ export function RoutineProvider({ children }) {
           };
           setCurrentUser(activeUser);
           localStorage.setItem('poly_current_user', JSON.stringify(activeUser));
-
-          if (!hasOnboarded) {
-            setIsOnboardingActive(true);
-          }
         }
       });
       return () => unsubscribe();
@@ -595,14 +591,16 @@ export function RoutineProvider({ children }) {
     const ts = Date.now();
     const newUser = {
       id: firebaseUid || `usr-${ts}`,
-      name: userData.name.trim(),
+      name: userData.name?.trim() || 'Polytechnic Student',
       email: userData.email.trim(),
-      department: userData.department || 'Computer Science & Technology (CST)',
-      semester: userData.semester || '1st Semester',
-      shift: userData.shift || 'morning',
-      polytechnic: userData.polytechnic || 'Polytechnic Institute',
+      department: userData.department || profile.department || 'Computer Science & Technology (CST)',
+      departmentId: userData.departmentId || profile.departmentId || 'cst',
+      semester: userData.semester || profile.semester || '4th Semester',
+      shift: userData.shift || profile.shift || 'morning',
+      polytechnic: userData.polytechnic || profile.polytechnic || 'Dhaka Polytechnic Institute',
       targetGpa: userData.targetGpa || '3.80',
       isFirebaseUser: Boolean(firebaseUid),
+      hasCompletedOnboarding: false,
       createdAt: new Date().toISOString()
     };
 
@@ -629,16 +627,16 @@ export function RoutineProvider({ children }) {
     localStorage.setItem('poly_current_user', JSON.stringify(sessionUser));
     localStorage.setItem('student_profile', JSON.stringify(sessionUser));
 
-    showToast(`Account registered successfully! Welcome, ${newUser.name}!`, 'success');
+    showToast(`Account created! Welcome, ${newUser.name}! Let's setup your subjects.`, 'success');
     switchViewMode('app');
 
-    // Automatically launch Smart Routine Generator Questionnaire for the new student!
+    // Launch the 1-time Academic Setup Wizard for the new student
     setTimeout(() => {
-      setIsGeneratorOpen(true);
-    }, 400);
+      setIsOnboardingActive(true);
+    }, 300);
 
     return true;
-  }, [showToast, switchViewMode, subjects, weeklyRoutine, setIsGeneratorOpen]);
+  }, [showToast, switchViewMode, subjects, weeklyRoutine, profile, setIsOnboardingActive]);
 
   const logout = useCallback(async () => {
     if (auth) {
@@ -671,17 +669,26 @@ export function RoutineProvider({ children }) {
   // Persist Subjects
   const addSubject = (newSub) => {
     const item = {
-      id: `sub-${Date.now()}`,
+      id: newSub.id || `sub-${Date.now()}`,
       name: newSub.name.trim(),
       code: (newSub.code || 'ENG').toUpperCase().trim(),
-      color: newSub.color || '#ffffff',
-      icon: newSub.icon || '📖'
+      color: newSub.color || '#10b981',
+      icon: newSub.icon || '📖',
+      isReferred: Boolean(newSub.isReferred),
+      semester: newSub.semester || undefined,
+      category: newSub.category || 'theory'
     };
     const updated = [...subjects, item];
     setSubjects(updated);
     localStorage.setItem('cached_subjects', JSON.stringify(updated));
     triggerCloudSync({ subjects: updated });
-    showToast(`Subject "${item.name}" created`, 'success');
+    showToast(`Subject "${item.name}" added`, 'success');
+  };
+
+  const replaceSubjects = (newSubjectsList) => {
+    setSubjects(newSubjectsList);
+    localStorage.setItem('cached_subjects', JSON.stringify(newSubjectsList));
+    triggerCloudSync({ subjects: newSubjectsList });
   };
 
   const updateSubject = (id, updatedFields) => {
@@ -839,11 +846,20 @@ export function RoutineProvider({ children }) {
       localStorage.setItem('cached_routine', JSON.stringify(newRoutine));
     }
     if (newProfile) {
-      const nextProfile = { ...profile, ...newProfile };
+      const nextProfile = { ...profile, ...newProfile, hasCompletedOnboarding: true };
       setProfile(nextProfile);
       localStorage.setItem('student_profile', JSON.stringify(nextProfile));
       if (currentUser) {
-        const nextUser = { ...currentUser, ...newProfile };
+        const nextUser = { ...currentUser, ...newProfile, hasCompletedOnboarding: true };
+        setCurrentUser(nextUser);
+        localStorage.setItem('poly_current_user', JSON.stringify(nextUser));
+      }
+    } else {
+      const nextProfile = { ...profile, hasCompletedOnboarding: true };
+      setProfile(nextProfile);
+      localStorage.setItem('student_profile', JSON.stringify(nextProfile));
+      if (currentUser) {
+        const nextUser = { ...currentUser, hasCompletedOnboarding: true };
         setCurrentUser(nextUser);
         localStorage.setItem('poly_current_user', JSON.stringify(nextUser));
       }
@@ -1093,6 +1109,7 @@ export function RoutineProvider({ children }) {
         updateProfile,
         subjects,
         addSubject,
+        replaceSubjects,
         updateSubject,
         deleteSubject,
         moveSubject,

@@ -76,7 +76,17 @@ function AnimatedCounter({ target, suffix = '', duration = 1.6 }) {
 // Main LandingPage Component
 // -------------------------------------------------------------
 export default function LandingPage({ onOpenAuth, onOpenGenerator }) {
-  const { theme, setTheme, currentUser, logout, switchViewMode, login, googleLogin, signup } = useRoutine();
+  const {
+    theme,
+    setTheme,
+    currentUser,
+    logout,
+    switchViewMode,
+    login,
+    googleLogin,
+    signup,
+    setIsOnboardingActive
+  } = useRoutine();
 
   // Scroll Progress Bar
   const { scrollYProgress } = useScroll();
@@ -441,11 +451,7 @@ export default function LandingPage({ onOpenAuth, onOpenGenerator }) {
       await signup({
         name: authName.trim(),
         email: authEmail.trim(),
-        password: authPassword,
-        department: authDept,
-        semester: authSemester,
-        shift: authShift,
-        polytechnic: authPoly.trim() || 'Polytechnic Institute'
+        password: authPassword
       });
       setAuthLoading(false);
       try {
@@ -474,7 +480,7 @@ export default function LandingPage({ onOpenAuth, onOpenGenerator }) {
     setTimeout(() => {
       switchViewMode('app');
       setTimeout(() => {
-        onOpenGenerator?.();
+        setIsOnboardingActive(true);
       }, 300);
     }, 350);
   };
@@ -1520,99 +1526,9 @@ export default function LandingPage({ onOpenAuth, onOpenGenerator }) {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block text-[11px] font-semibold text-[var(--text-muted)] mb-1">
-                    Department
-                  </label>
-                  <select
-                    value={authDept}
-                    onChange={(e) => setAuthDept(e.target.value)}
-                    className="w-full py-2.5 px-3 rounded-xl border border-[var(--surface-border)] bg-[var(--bg-base)] text-xs text-[var(--text-main)] focus:outline-none focus:border-[var(--accent-primary)] cursor-pointer"
-                  >
-                    {POLYTECHNIC_TECHNOLOGIES.map((tech) => (
-                      <option key={tech.id} value={tech.name}>
-                        {tech.shortName}
-                      </option>
-                    ))}
-                  </select>
-                </div>
 
-                <div>
-                  <label className="block text-[11px] font-semibold text-[var(--text-muted)] mb-1">
-                    Semester
-                  </label>
-                  <select
-                    value={authSemester}
-                    onChange={(e) => setAuthSemester(e.target.value)}
-                    className="w-full py-2.5 px-3 rounded-xl border border-[var(--surface-border)] bg-[var(--bg-base)] text-xs text-[var(--text-main)] focus:outline-none focus:border-[var(--accent-primary)] cursor-pointer"
-                  >
-                    {SEMESTERS.map((sem, idx) => (
-                      <option key={idx} value={sem}>
-                        {sem.replace(' (Industrial Attachment)', '')}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
 
-              {/* Shift Selector */}
-              <div>
-                <label className="block text-[11px] font-semibold text-[var(--text-muted)] mb-1">
-                  College Shift
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setAuthShift('morning')}
-                    className={`py-2 px-2.5 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
-                      authShift === 'morning'
-                        ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-primary-text)] font-semibold shadow-sm'
-                        : 'border-[var(--surface-border)] bg-[var(--surface-card)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
-                    }`}
-                  >
-                    <Sun size={13} />
-                    <span>1st Shift (Morning)</span>
-                  </button>
 
-                  <button
-                    type="button"
-                    onClick={() => setAuthShift('day')}
-                    className={`py-2 px-2.5 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
-                      authShift === 'day'
-                        ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-primary-text)] font-semibold shadow-sm'
-                        : 'border-[var(--surface-border)] bg-[var(--surface-card)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
-                    }`}
-                  >
-                    <Moon size={13} />
-                    <span>2nd Shift (Day)</span>
-                  </button>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-semibold text-[var(--text-muted)] mb-1">
-                  Polytechnic Institute
-                </label>
-                <div className="relative flex items-center">
-                  <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-[var(--text-muted)]">
-                    <Building size={15} />
-                  </div>
-                  <input
-                    type="text"
-                    list="landing-institutes"
-                    placeholder="e.g. Dhaka Polytechnic Institute"
-                    value={authPoly}
-                    onChange={(e) => setAuthPoly(e.target.value)}
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[var(--surface-border)] bg-[var(--bg-base)] text-xs text-[var(--text-main)] placeholder:text-[var(--text-subtle)] focus:outline-none focus:border-[var(--accent-primary)]"
-                  />
-                  <datalist id="landing-institutes">
-                    {POLYTECHNIC_INSTITUTES.map((inst, idx) => (
-                      <option key={idx} value={inst} />
-                    ))}
-                  </datalist>
-                </div>
-              </div>
 
               <div>
                 <label className="block text-[11px] font-semibold text-[var(--text-muted)] mb-1">

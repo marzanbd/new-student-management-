@@ -80,9 +80,9 @@ export default function Header({ onOpenSettings }) {
     }
   });
 
-  const displayName = currentUser?.name || profile.name || 'Polytechnic Student';
-  const displayEmail = currentUser?.email || profile.email || 'student@gmail.com';
-  const initial = displayName.charAt(0).toUpperCase();
+  const displayName = currentUser?.name || profile?.name || 'Polytechnic Student';
+  const displayEmail = currentUser?.email || profile?.email || 'student@gmail.com';
+  const initial = (displayName ? String(displayName).charAt(0) : 'P').toUpperCase();
 
   return (
     <header className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-4 mb-5 border-b border-[var(--surface-border)] relative">

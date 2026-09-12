@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react';
+import confetti from 'canvas-confetti';
 import { useRoutine } from '../context/useRoutine';
 import {
   Play,
@@ -13,7 +14,10 @@ import {
   Moon,
   GripVertical,
   ChevronUp,
-  ChevronDown
+  ChevronDown,
+  Sparkles,
+  Flame,
+  Zap
 } from 'lucide-react';
 
 export default function Dashboard({ setTab, onOpenPomodoro }) {
@@ -28,7 +32,6 @@ export default function Dashboard({ setTab, onOpenPomodoro }) {
     todayFocusMinutes,
     profile,
     currentUser,
-    setIsOnboardingActive,
     DAYS_OF_WEEK
   } = useRoutine();
 
@@ -118,6 +121,41 @@ export default function Dashboard({ setTab, onOpenPomodoro }) {
   // Active pending tasks
   const pendingTasks = tasks.filter((t) => t.status !== 'completed').slice(0, 4);
 
+  const handleSlotDone = (slotId) => {
+    const isNowDone = !completedSlots.includes(slotId);
+    toggleSlotCompleted(slotId);
+    if (isNowDone) {
+      try {
+        confetti({
+          particleCount: 40,
+          spread: 60,
+          origin: { y: 0.8 },
+          colors: ['#10b981', '#38bdf8', '#fbbf24']
+        });
+      } catch {
+        // ignore
+      }
+    }
+  };
+
+  const handleTaskDone = (taskId) => {
+    const task = tasks.find((t) => t.id === taskId);
+    const willBeDone = task && task.status !== 'completed';
+    toggleTaskStatus(taskId);
+    if (willBeDone) {
+      try {
+        confetti({
+          particleCount: 35,
+          spread: 50,
+          origin: { y: 0.8 },
+          colors: ['#10b981', '#a855f7', '#38bdf8']
+        });
+      } catch {
+        // ignore
+      }
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* 0. Student Academic Identity Bar */}
@@ -153,16 +191,6 @@ export default function Dashboard({ setTab, onOpenPomodoro }) {
               <span>•</span>
               <span className="font-mono text-[var(--text-muted)]">Target GPA: {profile?.targetGpa || '3.80'}</span>
             </p>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              onClick={() => setIsOnboardingActive(true)}
-              className="btn-secondary text-xs sm:text-sm py-2 px-3.5 font-bold flex items-center gap-2 border-[var(--surface-border-strong)] shadow-xs cursor-pointer hover:border-[var(--text-main)] transition-all"
-            >
-              <span>⚙️</span>
-              <span>Edit Profile & Subjects</span>
-            </button>
           </div>
         </div>
       </section>
@@ -209,7 +237,7 @@ export default function Dashboard({ setTab, onOpenPomodoro }) {
 
             {activeSlot && (
               <button
-                onClick={() => toggleSlotCompleted(activeSlot.id)}
+                onClick={() => handleSlotDone(activeSlot.id)}
                 className="btn-secondary"
                 title="Mark session as finished"
               >
@@ -230,7 +258,7 @@ export default function Dashboard({ setTab, onOpenPomodoro }) {
         </div>
       </section>
 
-      {/* 2. Metrics Strip */}
+      {/* 2. Metrics & 7-Day Study Heatmap Strip */}
       <section className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div className="clean-card p-4 flex flex-col justify-between">
           <div className="flex items-center justify-between text-xs text-[var(--text-muted)] mb-2">
@@ -239,7 +267,7 @@ export default function Dashboard({ setTab, onOpenPomodoro }) {
           </div>
           <div className="w-full bg-[var(--surface-border)] h-2 rounded-full overflow-hidden mb-1">
             <div
-              className="bg-[var(--accent-primary)] h-full rounded-full transition-all duration-300"
+              className="bg-gradient-to-r from-emerald-500 to-cyan-500 h-full rounded-full transition-all duration-300"
               style={{ width: `${progressPercent}%` }}
             />
           </div>
@@ -250,27 +278,55 @@ export default function Dashboard({ setTab, onOpenPomodoro }) {
 
         <div className="clean-card p-4 flex flex-col justify-between">
           <div className="flex items-center justify-between text-xs text-[var(--text-muted)] mb-2">
-            <span>Today's Deep Focus</span>
+            <span className="flex items-center gap-1.5">
+              <Flame size={14} className="text-amber-500" />
+              <span>Deep Focus Track</span>
+            </span>
             <Clock size={14} />
           </div>
           <div className="text-xl font-bold text-[var(--text-main)] font-mono">
             {todayFocusMinutes} <span className="text-xs font-normal text-[var(--text-muted)]">minutes</span>
           </div>
           <div className="text-[11px] text-[var(--text-subtle)] font-mono">
-            Target: 300 minutes (5 Hours)
+            Daily Target: 300 min (5h)
           </div>
         </div>
 
         <div className="clean-card p-4 flex flex-col justify-between">
-          <div className="flex items-center justify-between text-xs text-[var(--text-muted)] mb-2">
-            <span>Schedule Template</span>
-            <Calendar size={14} />
+          <div className="flex items-center justify-between text-xs text-[var(--text-muted)] mb-1">
+            <span className="flex items-center gap-1">
+              <Sparkles size={13} className="text-emerald-500" />
+              <span>7-Day Academic Streak</span>
+            </span>
+            <span className="text-[10px] font-mono text-emerald-500 font-bold">Active</span>
           </div>
-          <div className="text-base font-bold text-[var(--text-main)]">
-            {todayInfo?.name} Routine
+          
+          {/* Mini 7-day streak heatmap blocks */}
+          <div className="flex items-center justify-between gap-1 py-1">
+            {DAYS_OF_WEEK.map((d) => {
+              const isToday = d.id === todayKey;
+              const hasSlots = (weeklyRoutine[d.id] || []).length > 0;
+              return (
+                <div key={d.id} className="flex flex-col items-center gap-1">
+                  <div
+                    className={`w-6 h-6 rounded-md flex items-center justify-center text-[10px] font-bold transition-all ${
+                      isToday
+                        ? 'bg-emerald-500 text-black shadow-xs ring-2 ring-emerald-500/30'
+                        : hasSlots
+                        ? 'bg-[var(--surface-card-hover)] border border-[var(--surface-border)] text-[var(--text-muted)]'
+                        : 'bg-[var(--surface-border)] text-[var(--text-subtle)] opacity-40'
+                    }`}
+                  >
+                    {(d.shortName || d.name || '').charAt(0)}
+                  </div>
+                </div>
+              );
+            })}
           </div>
-          <div className="text-[11px] text-[var(--text-subtle)]">
-            {todayInfo?.defaultType === 'college' ? 'Classes 1:30 PM - 6:00 PM' : (todayInfo?.defaultType === 'weekend' ? 'Python & Projects Focus' : 'Self-Paced Study Day')}
+
+          <div className="text-[10px] text-[var(--text-subtle)] flex items-center justify-between font-mono">
+            <span>{todayInfo?.name} Routine</span>
+            <span>{todaySlots.length} periods</span>
           </div>
         </div>
       </section>
@@ -344,7 +400,7 @@ export default function Dashboard({ setTab, onOpenPomodoro }) {
                     <div className="flex items-center gap-3 min-w-0">
                       {/* Completion Checkmark */}
                       <button
-                        onClick={() => toggleSlotCompleted(slot.id)}
+                        onClick={() => handleSlotDone(slot.id)}
                         className="p-1 text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer shrink-0"
                         title={isCompleted ? 'Mark incomplete' : 'Mark complete'}
                       >
@@ -461,7 +517,7 @@ export default function Dashboard({ setTab, onOpenPomodoro }) {
                       </div>
 
                       <button
-                        onClick={() => toggleTaskStatus(task.id)}
+                        onClick={() => handleTaskDone(task.id)}
                         className="text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer shrink-0"
                       >
                         <Circle size={14} />

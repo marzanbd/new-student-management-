@@ -9,7 +9,12 @@ import {
   Sparkles,
   School,
   Coffee,
-  Code
+  Code,
+  LayoutList,
+  LayoutGrid,
+  AlertTriangle,
+  Copy,
+  Check
 } from 'lucide-react';
 
 export default function RoutineEditor() {
@@ -28,6 +33,7 @@ export default function RoutineEditor() {
     DAYS_OF_WEEK
   } = useRoutine();
 
+  const [viewMode, setViewMode] = useState('list'); // 'list' or 'matrix'
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingSlotId, setEditingSlotId] = useState(null);
 
@@ -40,8 +46,36 @@ export default function RoutineEditor() {
   // Active day schedule
   const currentSlots = useMemo(() => {
     const raw = weeklyRoutine[activeDay] || [];
-    return [...raw].sort((a, b) => a.start.localeCompare(b.start));
+    return [...raw].sort((a, b) => (a?.start || '00:00').localeCompare(b?.start || '00:00'));
   }, [weeklyRoutine, activeDay]);
+
+  // Conflict detection algorithm
+  const conflictingSlotIds = useMemo(() => {
+    const conflicts = new Set();
+    for (let i = 0; i < currentSlots.length; i++) {
+      for (let j = i + 1; j < currentSlots.length; j++) {
+        const s1 = currentSlots[i];
+        const s2 = currentSlots[j];
+        if (!s1?.start || !s1?.end || !s2?.start || !s2?.end) continue;
+        const [s1h, s1m] = s1.start.split(':').map(Number);
+        const [e1h, e1m] = s1.end.split(':').map(Number);
+        const [s2h, s2m] = s2.start.split(':').map(Number);
+        const [e2h, e2m] = s2.end.split(':').map(Number);
+        if (isNaN(s1h) || isNaN(e1h) || isNaN(s2h) || isNaN(e2h)) continue;
+
+        const start1 = s1h * 60 + (s1m || 0);
+        const end1 = e1h * 60 + (e1m || 0);
+        const start2 = s2h * 60 + (s2m || 0);
+        const end2 = e2h * 60 + (e2m || 0);
+
+        if (Math.max(start1, start2) < Math.min(end1, end2)) {
+          conflicts.add(s1.id);
+          conflicts.add(s2.id);
+        }
+      }
+    }
+    return conflicts;
+  }, [currentSlots]);
 
   const activeDayObj = DAYS_OF_WEEK.find((d) => d.id === activeDay);
 
@@ -53,6 +87,16 @@ export default function RoutineEditor() {
     setSlotCategory('study');
     setSlotSubjectId('');
     setIsModalOpen(true);
+  };
+
+  const handleDuplicate = (slot) => {
+    addRoutineSlot(activeDay, {
+      title: `${slot.title} (Copy)`,
+      start: slot.start,
+      end: slot.end,
+      category: slot.category || 'study',
+      subjectId: slot.subjectId || null
+    });
   };
 
   const handleOpenEdit = (slot) => {
@@ -128,30 +172,73 @@ export default function RoutineEditor() {
           </div>
         </div>
 
-        {/* 7 Days Tab Bar */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 border-t border-[var(--surface-border)] pt-3">
-          {DAYS_OF_WEEK.map((day) => {
-            const isActive = activeDay === day.id;
-            const slotCount = (weeklyRoutine[day.id] || []).length;
-            return (
-              <button
-                key={day.id}
-                onClick={() => setActiveDay(day.id)}
-                className={`px-3 py-2 rounded-lg text-xs font-medium transition-all shrink-0 cursor-pointer flex items-center gap-2 ${
-                  isActive
-                    ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-text)] font-semibold shadow-sm'
-                    : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--surface-card)]'
-                }`}
-              >
-                <span>{day.name}</span>
-                <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${isActive ? 'bg-[var(--accent-primary-text)]/20 text-[var(--accent-primary-text)]' : 'bg-[var(--surface-card)] text-[var(--text-muted)] border border-[var(--surface-border)]'}`}>
-                  {slotCount}
-                </span>
-              </button>
-            );
-          })}
+        {/* 7 Days Tab Bar & View Switcher */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-[var(--surface-border)] pt-3">
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+            {DAYS_OF_WEEK.map((day) => {
+              const isActive = activeDay === day.id;
+              const slotCount = (weeklyRoutine[day.id] || []).length;
+              return (
+                <button
+                  key={day.id}
+                  onClick={() => setActiveDay(day.id)}
+                  className={`px-3 py-2 rounded-lg text-xs font-medium transition-all shrink-0 cursor-pointer flex items-center gap-2 ${
+                    isActive
+                      ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-text)] font-semibold shadow-sm'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--surface-card)]'
+                  }`}
+                >
+                  <span>{day.name}</span>
+                  <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${isActive ? 'bg-[var(--accent-primary-text)]/20 text-[var(--accent-primary-text)]' : 'bg-[var(--surface-card)] text-[var(--text-muted)] border border-[var(--surface-border)]'}`}>
+                    {slotCount}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* View Mode Toggle */}
+          <div className="flex items-center p-1 rounded-xl bg-[var(--bg-base)] border border-[var(--surface-border)] shrink-0 self-start sm:self-auto">
+            <button
+              onClick={() => setViewMode('list')}
+              className={`px-2.5 py-1 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-all cursor-pointer ${
+                viewMode === 'list'
+                  ? 'bg-[var(--surface-card)] text-[var(--text-main)] font-bold shadow-2xs'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+              }`}
+            >
+              <LayoutList size={13} />
+              <span>List</span>
+            </button>
+            <button
+              onClick={() => setViewMode('matrix')}
+              className={`px-2.5 py-1 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-all cursor-pointer ${
+                viewMode === 'matrix'
+                  ? 'bg-[var(--surface-card)] text-[var(--text-main)] font-bold shadow-2xs'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+              }`}
+            >
+              <LayoutGrid size={13} />
+              <span>Grid Canvas</span>
+            </button>
+          </div>
         </div>
       </div>
+
+      {/* Collision Warning Banner */}
+      {conflictingSlotIds.size > 0 && (
+        <div className="p-3.5 rounded-xl border border-rose-500/30 bg-rose-500/10 flex items-center justify-between gap-3 text-xs text-rose-600 dark:text-rose-300">
+          <div className="flex items-center gap-2">
+            <AlertTriangle size={16} className="shrink-0 text-rose-500" />
+            <span className="font-semibold">
+              Time Conflict Warning: {conflictingSlotIds.size} slots overlap in your {activeDayObj?.name} schedule!
+            </span>
+          </div>
+          <span className="text-[11px] font-mono opacity-80 hidden sm:inline">
+            Review highlighted red cards
+          </span>
+        </div>
+      )}
 
       {/* Quick Preset Buttons for Selected Day */}
       <div className="flex items-center justify-between gap-3 flex-wrap">
@@ -197,8 +284,9 @@ export default function RoutineEditor() {
         </div>
       </div>
 
-      {/* Slots List */}
-      <div className="space-y-2">
+      {/* Main Slots View: List vs Matrix Canvas */}
+      {viewMode === 'list' ? (
+        <div className="space-y-2">
         {currentSlots.length === 0 ? (
           <div className="clean-card p-12 text-center text-xs text-[var(--text-muted)]">
             No schedule slots found for {activeDayObj?.name}. Click "Add Time Slot" or choose a preset above.
@@ -206,15 +294,18 @@ export default function RoutineEditor() {
         ) : (
           currentSlots.map((slot) => {
             const subject = subjects.find((s) => s.id === slot.subjectId);
+            const isConflict = conflictingSlotIds.has(slot.id);
             return (
               <div
                 key={slot.id}
-                className="clean-card p-3 sm:p-3.5 flex items-center justify-between gap-3 group"
+                className={`clean-card p-3 sm:p-3.5 flex items-center justify-between gap-3 group transition-all ${
+                  isConflict ? 'border-rose-500/60 bg-rose-500/5 shadow-xs' : ''
+                }`}
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="font-mono text-xs text-[var(--text-muted)] w-28 shrink-0 flex items-center gap-1.5">
-                    <Clock size={12} />
-                    <span>{slot.start} – {slot.end}</span>
+                    <Clock size={12} className={isConflict ? 'text-rose-500' : ''} />
+                    <span className={isConflict ? 'font-bold text-rose-600 dark:text-rose-400' : ''}>{slot.start} – {slot.end}</span>
                   </div>
 
                   <div className="min-w-0">
@@ -227,6 +318,11 @@ export default function RoutineEditor() {
                           {subject.code}
                         </span>
                       )}
+                      {isConflict && (
+                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-600 dark:text-rose-400">
+                          Conflict
+                        </span>
+                      )}
                       <span className="text-[10px] text-[var(--text-subtle)] capitalize">
                         {slot.category}
                       </span>
@@ -235,6 +331,13 @@ export default function RoutineEditor() {
                 </div>
 
                 <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    onClick={() => handleDuplicate(slot)}
+                    className="p-1.5 rounded text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--surface-card-hover)] transition-colors cursor-pointer"
+                    title="Duplicate slot"
+                  >
+                    <Copy size={13} />
+                  </button>
                   <button
                     onClick={() => handleOpenEdit(slot)}
                     className="p-1.5 rounded text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--surface-card-hover)] transition-colors cursor-pointer"
@@ -255,6 +358,70 @@ export default function RoutineEditor() {
           })
         )}
       </div>
+      ) : (
+        /* Visual Time-Grid Matrix Canvas */
+        <div className="clean-card p-5 space-y-3">
+          <div className="flex items-center justify-between pb-3 border-b border-[var(--surface-border)]">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)] flex items-center gap-2">
+              <LayoutGrid size={14} className="text-emerald-500" />
+              <span>Visual Day Grid • {activeDayObj?.name}</span>
+            </h3>
+            <span className="text-[11px] font-mono text-[var(--text-subtle)]">
+              Daily Timeline Matrix
+            </span>
+          </div>
+
+          <div className="space-y-2 py-2">
+            {currentSlots.length === 0 ? (
+              <div className="py-8 text-center text-xs text-[var(--text-muted)]">
+                No time blocks scheduled for this day.
+              </div>
+            ) : (
+              currentSlots.map((slot) => {
+                const subject = subjects.find((s) => s.id === slot.subjectId);
+                const isConflict = conflictingSlotIds.has(slot.id);
+                return (
+                  <div
+                    key={slot.id}
+                    onClick={() => handleOpenEdit(slot)}
+                    className={`p-3 rounded-xl border flex items-center justify-between gap-3 cursor-pointer transition-all hover:scale-[1.005] ${
+                      isConflict
+                        ? 'border-rose-500/70 bg-rose-500/10'
+                        : slot.category === 'college'
+                        ? 'border-indigo-500/30 bg-indigo-500/5 hover:border-indigo-500/50'
+                        : slot.category === 'study'
+                        ? 'border-emerald-500/30 bg-emerald-500/5 hover:border-emerald-500/50'
+                        : 'border-[var(--surface-border)] bg-[var(--surface-card)] hover:border-[var(--surface-border-strong)]'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-2.5 h-10 rounded-full bg-[var(--accent-primary)] shrink-0 opacity-80" />
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-bold text-[var(--text-main)]">
+                            {slot.title}
+                          </span>
+                          {subject && <span className="pill-code">{subject.code}</span>}
+                          {isConflict && (
+                            <span className="text-[10px] font-bold text-rose-500">⚠️ Conflict</span>
+                          )}
+                        </div>
+                        <div className="text-[11px] text-[var(--text-muted)] font-mono mt-0.5">
+                          {slot.start} – {slot.end} • {slot.category}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <span className="text-[10px] text-[var(--text-subtle)] font-medium">Click to edit</span>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Add / Edit Modal */}
       {isModalOpen && (

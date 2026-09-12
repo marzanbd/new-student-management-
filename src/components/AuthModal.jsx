@@ -6,22 +6,14 @@ import {
   Lock,
   Mail,
   User,
-  Building,
   ArrowRight,
-  Sun,
-  Moon,
   Eye,
   EyeOff,
   AlertCircle
 } from 'lucide-react';
-import {
-  POLYTECHNIC_INSTITUTES,
-  POLYTECHNIC_TECHNOLOGIES,
-  SEMESTERS
-} from '../data/polytechnicData';
 
 export default function AuthModal({ isOpen, onClose, initialTab = 'signin' }) {
-  const { login, signup, googleLogin, switchViewMode, setIsGeneratorOpen } = useRoutine();
+  const { login, signup, googleLogin, switchViewMode } = useRoutine();
   const [tab, setTab] = useState(initialTab);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
@@ -36,10 +28,6 @@ export default function AuthModal({ isOpen, onClose, initialTab = 'signin' }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showSignupPassword, setShowSignupPassword] = useState(false);
-  const [department, setDepartment] = useState('Computer Science & Technology (CST)');
-  const [semester, setSemester] = useState('4th Semester');
-  const [shift, setShift] = useState('morning');
-  const [polytechnic, setPolytechnic] = useState('Dhaka Polytechnic Institute');
 
   if (!isOpen) return null;
 
@@ -113,17 +101,12 @@ export default function AuthModal({ isOpen, onClose, initialTab = 'signin' }) {
       await signup({
         name: name.trim(),
         email: email.trim(),
-        password,
-        department,
-        semester,
-        shift,
-        polytechnic: polytechnic.trim() || 'Polytechnic Institute'
+        password
       });
       setIsLoading(false);
       triggerCelebration();
       onClose();
       switchViewMode('app');
-      setTimeout(() => setIsGeneratorOpen(true), 350);
     } catch (err) {
       setIsLoading(false);
       setErrorMessage(err?.message || 'Registration failed. Please try again.');
@@ -315,99 +298,7 @@ export default function AuthModal({ isOpen, onClose, initialTab = 'signin' }) {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label className="block text-[11px] font-semibold text-[var(--text-muted)] mb-1">
-                  Department
-                </label>
-                <select
-                  value={department}
-                  onChange={(e) => setDepartment(e.target.value)}
-                  className="w-full py-2 px-3 rounded-xl border border-[var(--surface-border)] bg-[var(--bg-base)] text-xs text-[var(--text-main)] focus:outline-none focus:border-[var(--accent-primary)] cursor-pointer"
-                >
-                  {POLYTECHNIC_TECHNOLOGIES.map((tech) => (
-                    <option key={tech.id} value={tech.name}>
-                      {tech.shortName}
-                    </option>
-                  ))}
-                </select>
-              </div>
 
-              <div>
-                <label className="block text-[11px] font-semibold text-[var(--text-muted)] mb-1">
-                  Semester
-                </label>
-                <select
-                  value={semester}
-                  onChange={(e) => setSemester(e.target.value)}
-                  className="w-full py-2 px-3 rounded-xl border border-[var(--surface-border)] bg-[var(--bg-base)] text-xs text-[var(--text-main)] focus:outline-none focus:border-[var(--accent-primary)] cursor-pointer"
-                >
-                  {SEMESTERS.map((sem, idx) => (
-                    <option key={idx} value={sem}>
-                      {sem.replace(' (Industrial Attachment)', '')}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            {/* Shift Selector */}
-            <div>
-              <label className="block text-[11px] font-semibold text-[var(--text-muted)] mb-1">
-                College Shift
-              </label>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShift('morning')}
-                  className={`py-1.5 px-2 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
-                    shift === 'morning'
-                      ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-primary-text)] font-semibold shadow-sm'
-                      : 'border-[var(--surface-border)] bg-[var(--bg-base)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[var(--surface-border-strong)]'
-                  }`}
-                >
-                  <Sun size={12} />
-                  <span>1st Shift (Morning)</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setShift('day')}
-                  className={`py-1.5 px-2 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
-                    shift === 'day'
-                      ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-primary-text)] font-semibold shadow-sm'
-                      : 'border-[var(--surface-border)] bg-[var(--bg-base)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[var(--surface-border-strong)]'
-                  }`}
-                >
-                  <Moon size={12} />
-                  <span>2nd Shift (Day)</span>
-                </button>
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-semibold text-[var(--text-muted)] mb-1">
-                Polytechnic Institute
-              </label>
-              <div className="relative flex items-center">
-                <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-[var(--text-muted)]">
-                  <Building size={15} />
-                </div>
-                <input
-                  type="text"
-                  list="auth-modal-institutes-list"
-                  placeholder="e.g. Dhaka Polytechnic Institute"
-                  value={polytechnic}
-                  onChange={(e) => setPolytechnic(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2 rounded-xl border border-[var(--surface-border)] bg-[var(--bg-base)] text-xs text-[var(--text-main)] placeholder:text-[var(--text-subtle)] focus:outline-none focus:border-[var(--accent-primary)]"
-                />
-                <datalist id="auth-modal-institutes-list">
-                  {POLYTECHNIC_INSTITUTES.map((inst, idx) => (
-                    <option key={idx} value={inst} />
-                  ))}
-                </datalist>
-              </div>
-            </div>
 
             <div>
               <label className="block text-[11px] font-semibold text-[var(--text-muted)] mb-1">

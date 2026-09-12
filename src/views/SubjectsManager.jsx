@@ -1,92 +1,147 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useRoutine } from '../context/useRoutine';
-import { Plus, Trash2, Edit2, Clock, Sparkles, ChevronUp, ChevronDown } from 'lucide-react';
+import {
+  Plus,
+  Sparkles,
+  AlertTriangle,
+  FolderOpen
+} from 'lucide-react';
+import { getRecommendedSubjects } from '../data/btebCurriculumData';
+import { POLYTECHNIC_TECHNOLOGIES } from '../data/polytechnicData';
+import AddSubjectModal from '../components/AddSubjectModal';
+import CurriculumSyncModal from '../components/CurriculumSyncModal';
+import EditSubjectModal from '../components/EditSubjectModal';
+import SubjectCardGrid from '../components/SubjectCardGrid';
 
 export default function SubjectsManager() {
   const {
     subjects,
     addSubject,
+    replaceSubjects,
     updateSubject,
     deleteSubject,
     moveSubject,
     regenerateRoutineFromSubjects,
     weeklyRoutine,
-    profile
+    profile,
+    showToast
   } = useRoutine();
 
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingId, setEditingId] = useState(null);
+  const deptObj = useMemo(() => {
+    return (
+      POLYTECHNIC_TECHNOLOGIES.find(
+        (t) =>
+          t.id === profile?.departmentId ||
+          t.name === profile?.department ||
+          t.shortName === profile?.department
+      ) || POLYTECHNIC_TECHNOLOGIES[0]
+    );
+  }, [profile?.departmentId, profile?.department]);
 
-  const [name, setName] = useState('');
-  const [code, setCode] = useState('');
-  const [color, setColor] = useState('#ffffff');
-  const [icon, setIcon] = useState('📖');
-  const [isReferred, setIsReferred] = useState(false);
+  const currentDeptId = profile?.departmentId || deptObj?.id || 'cst';
+  const currentSemester = profile?.semester || '4th Semester';
 
-  const handleOpenAdd = () => {
-    setEditingId(null);
-    setName('');
-    setCode('');
-    setColor('#ffffff');
-    setIcon('📖');
-    setIsReferred(false);
-    setIsModalOpen(true);
-  };
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [isSyncModalOpen, setIsSyncModalOpen] = useState(false);
+  const [editingSubject, setEditingSubject] = useState(null);
 
   const handleOpenEdit = (sub) => {
-    setEditingId(sub.id);
-    setName(sub.name);
-    setCode(sub.code);
-    setColor(sub.color || '#ffffff');
-    setIcon(sub.icon || '📖');
-    setIsReferred(Boolean(sub.isReferred));
-    setIsModalOpen(true);
+    setEditingSubject(sub);
   };
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    if (!name.trim()) return;
+  const officialSemesterSubjects = useMemo(() => {
+    return getRecommendedSubjects(currentDeptId, currentSemester);
+  }, [currentDeptId, currentSemester]);
 
-    const payload = {
-      name: name.trim(),
-      code: code.trim() || name.trim().slice(0, 4).toUpperCase(),
-      color,
-      icon,
-      isReferred
-    };
+  const handleAddMissingCurriculumSubjects = () => {
+    let addedCount = 0;
+    const newSubjectsList = [...subjects];
 
-    if (editingId) {
-      updateSubject(editingId, payload);
-    } else {
-      addSubject(payload);
-    }
-    setIsModalOpen(false);
-  };
-
-  // Calculate total weekly hours per subject
-  const getSubjectStats = (subjectId) => {
-    let slotCount = 0;
-    Object.values(weeklyRoutine).forEach((daySlots) => {
-      if (Array.isArray(daySlots)) {
-        slotCount += daySlots.filter((s) => s.subjectId === subjectId).length;
+    officialSemesterSubjects.forEach((rec) => {
+      const exists = newSubjectsList.some(
+        (s) =>
+          s.code.toLowerCase() === rec.code.toLowerCase() ||
+          s.name.toLowerCase() === rec.name.toLowerCase()
+      );
+      if (!exists) {
+        newSubjectsList.push({
+          id: `sub-curriculum-${rec.code}-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,
+          name: rec.name,
+          code: rec.code,
+          color: rec.color || '#3b82f6',
+          icon: rec.icon || '📖',
+          isReferred: false,
+          semester: currentSemester
+        });
+        addedCount++;
       }
     });
-    return slotCount;
+
+    if (addedCount === 0) {
+      showToast(`All ${officialSemesterSubjects.length} subjects for ${currentSemester} are already in your list!`, 'info');
+    } else {
+      replaceSubjects(newSubjectsList);
+      showToast(`Added ${addedCount} missing subjects for ${currentSemester}!`, 'success');
+    }
+    setIsSyncModalOpen(false);
   };
+
+  const handleResetToOfficialCurriculum = () => {
+    const brandNew = officialSemesterSubjects.map((s, idx) => ({
+      id: `sub-rec-${s.code}-${idx}`,
+      name: s.name,
+      code: s.code,
+      color: s.color,
+      icon: s.icon,
+      isReferred: false,
+      semester: currentSemester
+    }));
+
+    replaceSubjects(brandNew);
+    regenerateRoutineFromSubjects(brandNew, profile?.shift);
+    showToast(`Reset to ${brandNew.length} official subjects for ${currentSemester}!`, 'success');
+    setIsSyncModalOpen(false);
+  };
+
+  const referredCount = subjects.filter((s) => s.isReferred).length;
 
   return (
     <div className="space-y-6">
-      <div className="clean-card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
+      {/* Top Header Card */}
+      <div className="clean-card p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-medium bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
+              {deptObj?.shortName || profile?.department || 'Polytechnic'}
+            </span>
+            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+              {currentSemester}
+            </span>
+            {referredCount > 0 && (
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-amber-500/10 text-amber-400 border border-amber-500/20 flex items-center gap-1">
+                <AlertTriangle size={11} />
+                <span>{referredCount} Referred</span>
+              </span>
+            )}
+          </div>
           <h2 className="text-xl font-bold tracking-tight text-[var(--text-main)]">
-            {profile?.department || 'Curriculum'} • {profile?.semester || 'Semester'} Subjects
+            Active Subject Management ({subjects.length} Subjects)
           </h2>
-          <p className="text-xs text-[var(--text-muted)] mt-0.5">
-            Manage your academic courses, adjust subject order, and auto-generate weekly period allocations
+          <p className="text-xs text-[var(--text-muted)]">
+            Search official BTEB curriculum courses, manage referred subjects, and sync your weekly class schedule
           </p>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
+          <button
+            onClick={() => setIsSyncModalOpen(true)}
+            className="btn-secondary text-xs py-2 px-3 flex items-center gap-1.5 cursor-pointer"
+            title="Load or restore standard curriculum subjects for your semester"
+          >
+            <FolderOpen size={14} className="text-cyan-400" />
+            <span>Curriculum Helper</span>
+          </button>
+
           <button
             onClick={() => regenerateRoutineFromSubjects(subjects, profile?.shift)}
             className="btn-primary text-xs py-2 px-3.5 flex items-center gap-2 shadow-xs cursor-pointer"
@@ -97,161 +152,75 @@ export default function SubjectsManager() {
           </button>
 
           <button
-            onClick={handleOpenAdd}
-            className="btn-secondary text-xs py-2 px-3"
+            onClick={() => setIsAddModalOpen(true)}
+            className="bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-xs py-2 px-3.5 rounded-lg flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
           >
-            <Plus size={14} />
+            <Plus size={15} />
             <span>Add Subject</span>
           </button>
         </div>
       </div>
 
-      {/* Grid of Subject Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {subjects.map((sub, idx) => {
-          const weeklySlots = getSubjectStats(sub.id);
-
-          return (
-            <div
-              key={sub.id}
-              className="clean-card p-4 flex flex-col justify-between space-y-4 hover:border-white/20 transition-all"
-            >
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-1.5">
-                    <span className="pill-code text-xs px-2 py-0.5">
-                      {sub.code}
-                    </span>
-                    {sub.isReferred && (
-                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-400 font-bold border border-rose-500/30">
-                        ⚠️ Referred
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => moveSubject(sub.id, 'up')}
-                      disabled={idx === 0}
-                      className="p-1.5 rounded text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--surface-card-hover)] disabled:opacity-20 cursor-pointer disabled:cursor-not-allowed transition-colors"
-                      title="Move subject up"
-                    >
-                      <ChevronUp size={13} />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => moveSubject(sub.id, 'down')}
-                      disabled={idx === subjects.length - 1}
-                      className="p-1.5 rounded text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--surface-card-hover)] disabled:opacity-20 cursor-pointer disabled:cursor-not-allowed transition-colors"
-                      title="Move subject down"
-                    >
-                      <ChevronDown size={13} />
-                    </button>
-                    <button
-                      onClick={() => handleOpenEdit(sub)}
-                      className="p-1.5 rounded text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--surface-card-hover)] transition-colors cursor-pointer"
-                      title="Edit subject"
-                    >
-                      <Edit2 size={13} />
-                    </button>
-                    <button
-                      onClick={() => deleteSubject(sub.id)}
-                      className="p-1.5 rounded text-[var(--text-muted)] hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
-                      title="Delete subject"
-                    >
-                      <Trash2 size={13} />
-                    </button>
-                  </div>
-                </div>
-
-                <h3 className="text-sm font-bold text-[var(--text-main)] leading-snug">
-                  {sub.name}
-                </h3>
-              </div>
-
-              <div className="flex items-center justify-between pt-3 border-t border-[var(--surface-border)] text-xs text-[var(--text-muted)]">
-                <span className="flex items-center gap-1.5">
-                  <Clock size={12} />
-                  <span>{weeklySlots} sessions / week</span>
-                </span>
-                <span className="text-[11px] font-mono text-[var(--text-subtle)]">
-                  {profile?.department?.split(' ')[0] || 'Poly'}
-                </span>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Add / Edit Modal */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="clean-card w-full max-w-md p-6 space-y-4 shadow-2xl bg-[var(--surface-card)]">
-            <h3 className="text-base font-bold text-[var(--text-main)]">
-              {editingId ? 'Edit Subject' : 'Add New Subject'}
-            </h3>
-
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div>
-                <label className="block text-xs text-[var(--text-muted)] mb-1">
-                  Subject Name
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Java Programming"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="input-minimal w-full"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs text-[var(--text-muted)] mb-1">
-                  Course Code / Short Name
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. 66641 or JAVA"
-                  value={code}
-                  onChange={(e) => setCode(e.target.value)}
-                  className="input-minimal w-full font-mono"
-                />
-              </div>
-
-              <div>
-                <label className="flex items-center gap-2 cursor-pointer select-none text-xs text-[var(--text-muted)]">
-                  <input
-                    type="checkbox"
-                    checked={isReferred}
-                    onChange={(e) => setIsReferred(e.target.checked)}
-                    className="rounded border-[var(--surface-border)] text-rose-500 focus:ring-rose-500 w-3.5 h-3.5"
-                  />
-                  <span>⚠️ Mark as Referred Subject</span>
-                </label>
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--surface-border)]">
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="btn-secondary"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="btn-primary"
-                >
-                  {editingId ? 'Save Changes' : 'Create Subject'}
-                </button>
-              </div>
-            </form>
+      {/* Referred Guidance Alert */}
+      {referredCount > 0 && (
+        <div className="p-3.5 rounded-xl border border-amber-500/30 bg-amber-500/5 flex items-center justify-between gap-3 text-xs text-amber-300">
+          <div className="flex items-center gap-2">
+            <AlertTriangle size={16} className="text-amber-400 shrink-0" />
+            <span>
+              <strong>BTEB Guidance:</strong> You have <strong>{referredCount}</strong> referred subject(s). Regular students can carry a maximum of 3 referred subjects.
+            </span>
           </div>
+          <button
+            onClick={() => setIsAddModalOpen(true)}
+            className="text-[11px] underline text-amber-400 hover:text-amber-300 font-mono shrink-0 cursor-pointer"
+          >
+            + Add Another Referred
+          </button>
         </div>
       )}
+
+      {/* Grid of Subject Cards */}
+      <SubjectCardGrid
+        subjects={subjects}
+        weeklyRoutine={weeklyRoutine}
+        currentSemester={currentSemester}
+        onMoveSubject={moveSubject}
+        onEditSubject={handleOpenEdit}
+        onDeleteSubject={deleteSubject}
+      />
+
+      {/* Add Subject Modal */}
+      <AddSubjectModal
+        isOpen={isAddModalOpen}
+        onClose={() => setIsAddModalOpen(false)}
+        subjects={subjects}
+        onAddSubject={addSubject}
+        currentDeptId={currentDeptId}
+        currentSemester={currentSemester}
+        showToast={showToast}
+      />
+
+      {/* Curriculum Sync Modal */}
+      <CurriculumSyncModal
+        isOpen={isSyncModalOpen}
+        onClose={() => setIsSyncModalOpen(false)}
+        deptName={deptObj?.shortName || profile?.department}
+        deptCode={deptObj?.code}
+        semester={currentSemester}
+        officialSubjects={officialSemesterSubjects}
+        currentSubjects={subjects}
+        onAddMissing={handleAddMissingCurriculumSubjects}
+        onResetToBaseline={handleResetToOfficialCurriculum}
+      />
+
+      {/* Edit Subject Modal */}
+      <EditSubjectModal
+        isOpen={Boolean(editingSubject)}
+        onClose={() => setEditingSubject(null)}
+        subject={editingSubject}
+        onSave={(id, updated) => updateSubject(id, updated)}
+        showToast={showToast}
+      />
     </div>
   );
 }

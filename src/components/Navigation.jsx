@@ -1,3 +1,4 @@
+import { motion } from 'framer-motion';
 import {
   LayoutDashboard,
   Calendar,
@@ -9,30 +10,38 @@ import {
 import { useRoutine } from '../context/useRoutine';
 
 export default function Navigation({ currentTab, setTab }) {
-  const { todayFocusMinutes, profile } = useRoutine();
+  const { todayFocusMinutes, profile, tasks, weeklyRoutine } = useRoutine();
+
+  const pendingCount = tasks.filter((t) => t.status !== 'completed').length;
+  const dayMap = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+  const todayKey = dayMap[new Date().getDay()] || 'sat';
+  const todaySlots = (weeklyRoutine[todayKey] || []).length;
 
   const navItems = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { id: 'routine', label: 'Schedule', icon: Calendar },
-    { id: 'tasks', label: 'Tasks', icon: CheckSquare },
+    { id: 'routine', label: 'Schedule', icon: Calendar, count: todaySlots },
+    { id: 'tasks', label: 'Tasks', icon: CheckSquare, count: pendingCount },
     { id: 'subjects', label: 'Subjects', icon: BookOpen },
     { id: 'profile', label: 'Settings', icon: Settings }
   ];
 
+  const focusPercent = Math.min(100, Math.round((todayFocusMinutes / 300) * 100));
+
   return (
     <>
       {/* Desktop Sidebar (Full Height, Fixed & Sticky Pinned Bottom) */}
-      <aside className="hidden md:flex flex-col w-56 shrink-0 border-r border-[var(--surface-border)] p-4 h-screen sticky top-0 bg-[var(--bg-base)] justify-between z-30">
+      <aside className="hidden md:flex flex-col w-56 shrink-0 border-r border-[var(--surface-border)] p-4 h-screen sticky top-0 bg-[var(--bg-base)] justify-between z-30 select-none">
         <div>
           {/* Brand Header */}
           <div className="flex items-center justify-between px-2 py-3 mb-5 border-b border-[var(--surface-border)] pb-4">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-[var(--accent-primary)] text-[var(--accent-primary-text)] flex items-center justify-center font-bold text-sm tracking-tighter shadow-xs">
+              <div className="w-8 h-8 rounded-lg bg-[var(--accent-primary)] text-[var(--accent-primary-text)] flex items-center justify-center font-bold text-sm shadow-xs">
                 PR
               </div>
               <div className="min-w-0">
-                <div className="font-heading font-bold text-sm leading-tight text-[var(--text-main)]">
-                  PolyRoutine
+                <div className="font-heading font-bold text-sm leading-tight text-[var(--text-main)] flex items-center gap-1.5">
+                  <span>PolyRoutine</span>
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                 </div>
                 <div className="text-[10px] text-[var(--text-subtle)] font-medium truncate">
                   {profile?.department?.split(' ')[0] || 'Polytechnic'} • {profile?.semester?.replace(' Semester', '') || '4th'}
@@ -41,8 +50,8 @@ export default function Navigation({ currentTab, setTab }) {
             </div>
           </div>
 
-          {/* Navigation Links */}
-          <nav className="space-y-1">
+          {/* Navigation Links with Framer Motion Sliding Pill */}
+          <nav className="space-y-1 relative">
             {navItems.map((item) => {
               const Icon = item.icon;
               const isActive = currentTab === item.id;
@@ -50,14 +59,35 @@ export default function Navigation({ currentTab, setTab }) {
                 <button
                   key={item.id}
                   onClick={() => setTab(item.id)}
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-medium transition-all text-left cursor-pointer ${
+                  className={`relative w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium transition-colors text-left cursor-pointer z-10 ${
                     isActive
-                      ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-text)] font-semibold shadow-xs'
-                      : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--surface-card)]'
+                      ? 'text-[var(--accent-primary-text)] font-semibold'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
                   }`}
                 >
-                  <Icon size={16} className={isActive ? 'text-[var(--accent-primary-text)]' : 'text-[var(--text-muted)]'} />
-                  <span>{item.label}</span>
+                  {isActive && (
+                    <motion.div
+                      layoutId="sidebarActivePill"
+                      className="absolute inset-0 bg-[var(--accent-primary)] rounded-xl shadow-xs -z-10"
+                      transition={{ type: 'spring', stiffness: 450, damping: 35 }}
+                    />
+                  )}
+                  <div className="flex items-center gap-3">
+                    <Icon size={16} className={isActive ? 'text-[var(--accent-primary-text)]' : 'text-[var(--text-muted)]'} />
+                    <span>{item.label}</span>
+                  </div>
+
+                  {Boolean(item.count) && (
+                    <span
+                      className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-full ${
+                        isActive
+                          ? 'bg-[var(--accent-primary-text)]/20 text-[var(--accent-primary-text)]'
+                          : 'bg-[var(--surface-card)] text-[var(--text-subtle)] border border-[var(--surface-border)]'
+                      }`}
+                    >
+                      {item.count}
+                    </span>
+                  )}
                 </button>
               );
             })}

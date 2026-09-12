@@ -1027,9 +1027,8 @@ export const BTEB_OPTIONAL_SKILLS = [
   { id: 'freelance', name: 'Tech Freelancing & Project Portfolio', code: 'WORK', color: '#6366f1', icon: '💼' }
 ];
 
-// Flattened master catalog for instant live search by code or name
-export const ALL_BTEB_SUBJECTS_CATALOG = [];
-const seenKeys = new Set();
+// Master aggregation map for BTEB course codes and titles
+const subjectMap = new Map();
 
 Object.entries(BTEB_CURRICULUM).forEach(([deptKey, semesters]) => {
   const deptObj = BTEB_TECHNOLOGY_REGISTRY.find((d) => d.id === deptKey);
@@ -1038,20 +1037,53 @@ Object.entries(BTEB_CURRICULUM).forEach(([deptKey, semesters]) => {
   Object.entries(semesters).forEach(([semName, subs]) => {
     subs.forEach((s) => {
       const key = `${s.code}-${s.name}`.toLowerCase();
-      if (!seenKeys.has(key)) {
-        seenKeys.add(key);
-        ALL_BTEB_SUBJECTS_CATALOG.push({
+      if (!subjectMap.has(key)) {
+        subjectMap.set(key, {
           code: s.code,
           name: s.name,
-          departmentId: deptKey,
-          departmentName: deptLabel,
-          semester: semName,
           color: s.color,
-          icon: s.icon
+          icon: s.icon,
+          departments: new Set([deptLabel]),
+          semesters: new Set([semName]),
+          deptKeys: new Set([deptKey])
         });
+      } else {
+        const entry = subjectMap.get(key);
+        entry.departments.add(deptLabel);
+        entry.semesters.add(semName);
+        entry.deptKeys.add(deptKey);
       }
     });
   });
+});
+
+export const ALL_BTEB_SUBJECTS_CATALOG = Array.from(subjectMap.values()).map((entry) => {
+  const deptCount = entry.departments.size;
+  const isCommonCode =
+    entry.code.startsWith('257') || // Bangla, English
+    entry.code.startsWith('258') || // Social Science, Accounting, Management, etc.
+    entry.code.startsWith('259') || // Math, Physics, Chemistry
+    entry.code === '21011' || // Engineering Drawing
+    entry.code === '26711' || // Basic Electricity
+    entry.code === '26811' || // Basic Electronics
+    entry.code === '28511' || // Computer Office Application
+    entry.code === '29041'; // Environmental Studies
+
+  const isMultiDept = deptCount >= 2 || isCommonCode;
+  const departmentName = isMultiDept ? 'Common / All Techs' : Array.from(entry.departments)[0];
+  const semesterLabel = Array.from(entry.semesters).join(', ');
+
+  return {
+    code: entry.code,
+    name: entry.name,
+    color: entry.color,
+    icon: entry.icon,
+    isCommon: isMultiDept,
+    departmentName,
+    departmentId: isMultiDept ? 'common' : Array.from(entry.deptKeys)[0],
+    semester: semesterLabel,
+    availableDepartments: Array.from(entry.departments)
+  };
 });
 
 /**
@@ -1088,7 +1120,47 @@ export function searchBtebSubjects(query) {
     return [];
   }
   const clean = query.trim().toLowerCase();
+
+  // Legacy 2016 code alias mapper (e.g. 66641 -> 28541, 65911 -> 25911)
+  let altCode = '';
+  if (/^666\d{2}$/.test(clean)) altCode = '285' + clean.slice(3);
+  else if (/^659\d{2}$/.test(clean)) altCode = '259' + clean.slice(3);
+  else if (/^658\d{2}$/.test(clean)) altCode = '258' + clean.slice(3);
+  else if (/^657\d{2}$/.test(clean)) altCode = '257' + clean.slice(3);
+  else if (/^667\d{2}$/.test(clean)) altCode = '267' + clean.slice(3);
+  else if (/^668\d{2}$/.test(clean)) altCode = '268' + clean.slice(3);
+  else if (/^670\d{2}$/.test(clean)) altCode = '270' + clean.slice(3);
+  else if (/^664\d{2}$/.test(clean)) altCode = '264' + clean.slice(3);
+
   return ALL_BTEB_SUBJECTS_CATALOG.filter((s) => {
-    return s.code.toLowerCase().includes(clean) || s.name.toLowerCase().includes(clean);
-  }).slice(0, 15);
+    const codeLow = s.code.toLowerCase();
+    const nameLow = s.name.toLowerCase();
+    const deptLow = s.departmentName.toLowerCase();
+
+    return (
+      codeLow.includes(clean) ||
+      (altCode && codeLow.includes(altCode)) ||
+      nameLow.includes(clean) ||
+      deptLow.includes(clean)
+    );
+  })
+    .sort((a, b) => {
+      const aCodeExact = a.code.toLowerCase() === clean || (altCode && a.code.toLowerCase() === altCode);
+      const bCodeExact = b.code.toLowerCase() === clean || (altCode && b.code.toLowerCase() === altCode);
+      if (aCodeExact && !bCodeExact) return -1;
+      if (!aCodeExact && bCodeExact) return 1;
+
+      const aCodeStarts = a.code.toLowerCase().startsWith(clean) || (altCode && a.code.toLowerCase().startsWith(altCode));
+      const bCodeStarts = b.code.toLowerCase().startsWith(clean) || (altCode && b.code.toLowerCase().startsWith(altCode));
+      if (aCodeStarts && !bCodeStarts) return -1;
+      if (!aCodeStarts && bCodeStarts) return 1;
+
+      const aNameStarts = a.name.toLowerCase().startsWith(clean);
+      const bNameStarts = b.name.toLowerCase().startsWith(clean);
+      if (aNameStarts && !bNameStarts) return -1;
+      if (!aNameStarts && bNameStarts) return 1;
+
+      return 0;
+    })
+    .slice(0, 20);
 }
