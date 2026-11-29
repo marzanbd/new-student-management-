@@ -14,6 +14,7 @@ import {
   Lock,
   Unlock,
   AlertTriangle,
+  Mail,
   X
 } from 'lucide-react';
 import { DUSK_EASE } from '../utils/motion';
@@ -432,6 +433,35 @@ export default function Profile() {
             <RotateCcw size={14} aria-hidden="true" />
             <span>Reset default routine</span>
           </button>
+        </div>
+      </section>
+
+      {/* 3. Support & Bug Report Contact */}
+      <section className="dusk-panel p-5 sm:p-8" aria-labelledby="support-settings-heading">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1 min-w-0">
+            <h2 id="support-settings-heading" className="text-lg font-display font-medium text-ink">
+              Support and feedback
+            </h2>
+            <p className="text-xs text-muted">
+              Found a bug, wrong subject code, or shift issue? Email us anytime at{' '}
+              <a
+                href="mailto:johnsmith68268@gmail.com?subject=PolyRoutine%20Support"
+                className="text-accent underline break-all"
+              >
+                johnsmith68268@gmail.com
+              </a>
+              .
+            </p>
+          </div>
+
+          <a
+            href="mailto:johnsmith68268@gmail.com?subject=PolyRoutine%20Support"
+            className="dusk-btn dusk-btn--app shrink-0 self-start sm:self-auto no-underline whitespace-nowrap"
+          >
+            <Mail size={14} aria-hidden="true" />
+            <span>Email support</span>
+          </a>
         </div>
       </section>
 

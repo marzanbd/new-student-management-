@@ -2062,11 +2062,14 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
             </div>
 
             <div className="space-y-2.5 text-sm">
-              <div className="font-medium text-ink">Polytechnic Hub</div>
+              <div className="font-medium text-ink">Support</div>
               <ul className="list-none m-0 p-0 space-y-2 text-muted">
                 <li>
-                  <a href="mailto:support@polyroutine.edu" className="no-underline hover:text-ink">
-                    support@polyroutine.edu
+                  <a
+                    href="mailto:johnsmith68268@gmail.com?subject=PolyRoutine%20Support"
+                    className="no-underline hover:text-ink break-all"
+                  >
+                    johnsmith68268@gmail.com
                   </a>
                 </li>
                 <li>BTEB Diploma-in-Engineering</li>
