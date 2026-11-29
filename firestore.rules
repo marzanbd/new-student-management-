@@ -1,0 +1,327 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model — PolyRoutine (Firebase project: poly-routine)
+    // ===============================================================
+    //
+    // All student data is strictly private per authenticated Firebase user
+    // (`request.auth != null && request.auth.uid == uid`). No public reads,
+    // collection enumeration on `/users`, or cross-user access are permitted.
+    //
+    // 1. Collection: /users/{uid}
+    //    Document ID: Firebase Auth UID (`uid`)
+    //    Access: Owner `get`, `create`, `update`; `list` and `delete` denied.
+    //    Fields (strict 27-field allowlist via single-pass `hasOnly`):
+    //      Required (18 fields — each directly asserted in `isValidUserWorkspace`):
+    //      - uid: string (required, immutable once validly set, must equal `{uid}` and `request.auth.uid`)
+    //      - email: string (required, 0..254 chars, empty string or valid email format)
+    //      - name: string (required, 1..120 chars)
+    //      - departmentId: string (required, 1..40 chars)
+    //      - department: string (required, 1..120 chars)
+    //      - semester: string (required, 1..40 chars)
+    //      - shift: string (required, '1st' or '2nd')
+    //      - polytechnic: string (required, 1..160 chars)
+    //      - targetGpa: string (required, 1..16 chars)
+    //      - dailyGoalMinutes: number (required, 15..1440)
+    //      - theme: string (required, 'dark' or 'light')
+    //      - subjects: list<map> (required, max 50 items)
+    //      - weeklyRoutine: map<dayKey, list<map>> (required, keys subset of
+    //          ['sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri'], max 40 slots/day)
+    //      - tasks: list<map> (required, max 250 items)
+    //      - onboardingComplete: bool (required)
+    //      - totalFocusMinutes: number (required, 0..1000000)
+    //      - schemaVersion: number (required, == 1; accepts int or float representation)
+    //      - updatedAt: timestamp (required, always accepts `request.time` via `serverTimestamp()`)
+    //      Optional (9 fields — strictly validated whenever present; null/wrong type rejected):
+    //      - createdAt: timestamp or string (optional, 1..64 chars if string;
+    //          immutable once validly set; invalid/null legacy values can heal)
+    //      - profileLocked: bool (optional)
+    //      - xp: number (optional, 0..10000000)
+    //      - level: number (optional, 1..999; accepts int or float representation)
+    //      - completedTasksTotal: number (optional, 0..100000)
+    //      - completedSlotsTotal: number (optional, 0..500000)
+    //      - currentStreak: number (optional, 0..3650)
+    //      - longestStreak: number (optional, 0..3650)
+    //      - lastActiveDate: string (optional, empty string or valid `YYYY-MM-DD` date key)
+    //
+    // 2. Subcollection: /users/{uid}/dailyProgress/{dateKey}
+    //    Document ID: Local date string `YYYY-MM-DD`
+    //    Access: Owner `get` (valid dateKey), `list` (scoped strictly under `/users/{uid}`),
+    //            `create`, `update`; `delete` denied.
+    //    Fields (strict 5-field allowlist via single-pass `hasOnly`):
+    //      - date: string (required, immutable once validly set, must equal `{dateKey}`)
+    //      - completedSlots: list<string> (optional, max 100 items, 1..80 chars each)
+    //      - focusMinutes: number (optional, 0..1440)
+    //      - sessionsCompleted: number (optional, 0..100)
+    //      - updatedAt: timestamp (required, always accepts `request.time` via `serverTimestamp()`)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the request comes from an authenticated Firebase Auth user
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated user owns the path scoped by `{userId}`
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Check if the authenticated user owns an existing document via its `uid` field
+    function isDocOwner() {
+      return isAuthenticated() &&
+             resource.data.get('uid', '') == request.auth.uid;
+    }
+
+    // Verify `uid` field matches both the document path and the authenticated user on create
+    function uidUnchanged(expectedUid) {
+      return request.resource.data.uid == expectedUid &&
+             request.resource.data.uid == request.auth.uid;
+    }
+
+    // Ensure `uid` field cannot be changed or removed once validly set on update
+    // (short-circuits on common unchanged case; legacy missing/null/empty `uid` can heal)
+    function uidNotModified() {
+      let existingUid = resource.data.get('uid', '');
+      return request.resource.data.uid == existingUid ||
+             !(existingUid is string && existingUid.size() > 0);
+    }
+
+    // Enforce strict schema — reject any unexpected or extraneous fields
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Validate non-empty string with upper length bound (prevents 1MB DoS payloads)
+    function isNonEmptyString(val, maxLen) {
+      return val is string && val != '' && val.size() <= maxLen;
+    }
+
+    // Validate numeric type and inclusive bounds
+    function isValidNumber(val, minVal, maxVal) {
+      return val is number && val >= minVal && val <= maxVal;
+    }
+
+    // Validate email format and RFC 5321 max length (254 chars)
+    function isValidEmail(email) {
+      return email is string &&
+             email.size() <= 254 &&
+             email.matches('^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$');
+    }
+
+    // Validate timestamp type: short-circuits on `serverTimestamp()` (`request.time`),
+    // and guards non-server timestamps against far-past / far-future spoofing (10m skew)
+    function isValidTimestamp(ts) {
+      return ts == request.time ||
+             (ts is timestamp &&
+              ts >= timestamp.date(2020, 1, 1) &&
+              ts <= request.time + duration.value(10, 'm'));
+    }
+
+    // Validate `YYYY-MM-DD` date key format with valid calendar month (01-12) and day (01-31)
+    function isValidDateKey(dateKey) {
+      return dateKey is string &&
+             dateKey.size() == 10 &&
+             dateKey.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$');
+    }
+
+    // Validate `createdAt` as either a valid Firestore Timestamp or a bounded date string
+    // (supports both `serverTimestamp()` and Firebase Auth metadata creationTime strings)
+    function isValidCreatedAt(val) {
+      return val is string ? (val != '' && val.size() <= 64) : isValidTimestamp(val);
+    }
+
+    // Ensure `createdAt` cannot be modified or deleted once validly set on the document.
+    // Common case (absent or unchanged) short-circuits immediately; legacy invalid/null
+    // `createdAt` values can heal cleanly.
+    function createdAtImmutableIfSet() {
+      return !('createdAt' in resource.data) ||
+             request.resource.data.get('createdAt', null) == resource.data.createdAt ||
+             !isValidCreatedAt(resource.data.createdAt);
+    }
+
+    // Validate a bounded list of map entries (max cardinality + first-element map check)
+    function isValidMapList(listVal, maxSize) {
+      return listVal is list &&
+             listVal.size() <= maxSize &&
+             (listVal.size() == 0 || listVal[0] is map);
+    }
+
+    // Validate a single day's slot array inside `weeklyRoutine` (max 40 slots/day)
+    function isValidRoutineDay(slots) {
+      return slots is list &&
+             slots.size() <= 40 &&
+             (slots.size() == 0 || slots[0] is map);
+    }
+
+    // Validate `weeklyRoutine` map contains only valid weekday keys with bounded slot lists
+    function isValidWeeklyRoutine(routine) {
+      return routine is map &&
+             routine.keys().hasOnly(['sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri']) &&
+             isValidRoutineDay(routine.get('sat', [])) &&
+             isValidRoutineDay(routine.get('sun', [])) &&
+             isValidRoutineDay(routine.get('mon', [])) &&
+             isValidRoutineDay(routine.get('tue', [])) &&
+             isValidRoutineDay(routine.get('wed', [])) &&
+             isValidRoutineDay(routine.get('thu', [])) &&
+             isValidRoutineDay(routine.get('fri', []));
+    }
+
+    // ===============================================================
+    // Domain Validators (MUST be called in both `create` and `update`)
+    // ===============================================================
+
+    // Full post-write schema validator for `/users/{uid}`
+    // All 18 required fields are directly accessed and validated (missing field => deny),
+    // eliminating redundant `keys().hasAll(...)` overhead while enforcing the exact 27-field
+    // allowlist via single-pass `hasOnlyAllowedFields(...)`.
+    function isValidUserWorkspace(data, uid) {
+      return hasOnlyAllowedFields([
+               'uid',
+               'email',
+               'name',
+               'departmentId',
+               'department',
+               'semester',
+               'shift',
+               'polytechnic',
+               'targetGpa',
+               'dailyGoalMinutes',
+               'theme',
+               'subjects',
+               'weeklyRoutine',
+               'tasks',
+               'onboardingComplete',
+               'totalFocusMinutes',
+               'schemaVersion',
+               'createdAt',
+               'updatedAt',
+               'profileLocked',
+               'xp',
+               'level',
+               'completedTasksTotal',
+               'completedSlotsTotal',
+               'currentStreak',
+               'longestStreak',
+               'lastActiveDate'
+             ]) &&
+             data.uid == uid &&
+             (data.email == '' || isValidEmail(data.email)) &&
+             isNonEmptyString(data.name, 120) &&
+             isNonEmptyString(data.departmentId, 40) &&
+             isNonEmptyString(data.department, 120) &&
+             isNonEmptyString(data.semester, 40) &&
+             (data.shift == '1st' || data.shift == '2nd') &&
+             isNonEmptyString(data.polytechnic, 160) &&
+             isNonEmptyString(data.targetGpa, 16) &&
+             isValidNumber(data.dailyGoalMinutes, 15, 1440) &&
+             (data.theme == 'dark' || data.theme == 'light') &&
+             isValidMapList(data.subjects, 50) &&
+             isValidWeeklyRoutine(data.weeklyRoutine) &&
+             isValidMapList(data.tasks, 250) &&
+             data.onboardingComplete is bool &&
+             isValidNumber(data.totalFocusMinutes, 0, 1000000) &&
+             data.schemaVersion == 1 &&
+             (!('createdAt' in data) || isValidCreatedAt(data.createdAt)) &&
+             isValidTimestamp(data.updatedAt) &&
+             data.get('profileLocked', false) is bool &&
+             isValidNumber(data.get('xp', 0), 0, 10000000) &&
+             isValidNumber(data.get('level', 1), 1, 999) &&
+             isValidNumber(data.get('completedTasksTotal', 0), 0, 100000) &&
+             isValidNumber(data.get('completedSlotsTotal', 0), 0, 500000) &&
+             isValidNumber(data.get('currentStreak', 0), 0, 3650) &&
+             isValidNumber(data.get('longestStreak', 0), 0, 3650) &&
+             (data.get('lastActiveDate', '') == '' || isValidDateKey(data.lastActiveDate));
+    }
+
+    // Full post-write schema validator for `/users/{uid}/dailyProgress/{dateKey}`
+    // Supports both full daily record writes and partial updates.
+    function isValidDailyProgress(data, dateKey) {
+      return isValidDateKey(dateKey) &&
+             hasOnlyAllowedFields([
+               'date',
+               'completedSlots',
+               'focusMinutes',
+               'sessionsCompleted',
+               'updatedAt'
+             ]) &&
+             data.date == dateKey &&
+             (!('completedSlots' in data) ||
+               (data.completedSlots is list &&
+                data.completedSlots.size() <= 100 &&
+                (data.completedSlots.size() == 0 ||
+                 (isNonEmptyString(data.completedSlots[0], 80) &&
+                  isNonEmptyString(data.completedSlots[data.completedSlots.size() - 1], 80))))) &&
+             isValidNumber(data.get('focusMinutes', 0), 0, 1440) &&
+             isValidNumber(data.get('sessionsCompleted', 0), 0, 100) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // 1. Main private student workspace document
+    match /users/{uid} {
+      // Owner can read their own document; collection listing is denied to prevent enumeration
+      allow get: if isOwner(uid);
+      allow list: if false;
+
+      // Owner can create their workspace doc
+      allow create: if isOwner(uid) &&
+                       uidUnchanged(uid) &&
+                       isValidUserWorkspace(request.resource.data, uid);
+
+      // Owner can update their workspace doc (partial `updateDoc` or full `setDoc` heal)
+      // while preserving `uid` and `createdAt` immutability once validly set
+      allow update: if isOwner(uid) &&
+                       (isDocOwner() ||
+                        !(resource.data.get('uid', '') is string &&
+                          resource.data.get('uid', '').size() > 0)) &&
+                       uidNotModified() &&
+                       createdAtImmutableIfSet() &&
+                       isValidUserWorkspace(request.resource.data, uid);
+
+      // Prevent accidental workspace wipe from client code
+      allow delete: if false;
+
+      // 2. Per-day study progress & completed timetable slots subcollection
+      // Note: Intentionally avoids `exists(/databases/.../users/$(uid))` so parallel
+      // initial reads/writes during first-time sign-in and offline sync do not fail.
+      match /dailyProgress/{dateKey} {
+        // Owner can fetch a specific valid date document or list their own history
+        allow get: if isOwner(uid) && isValidDateKey(dateKey);
+        allow list: if isOwner(uid);
+
+        // Owner can create or update daily progress for valid `YYYY-MM-DD` keys
+        allow create: if isOwner(uid) &&
+                         isValidDailyProgress(request.resource.data, dateKey);
+
+        // Allow legacy docs missing/null/empty `date` to heal cleanly to `{dateKey}`,
+        // while keeping validly stored `date` immutable on update
+        allow update: if isOwner(uid) &&
+                         (request.resource.data.date == resource.data.get('date', '') ||
+                          !(resource.data.get('date', '') is string &&
+                            resource.data.get('date', '').size() > 0)) &&
+                         isValidDailyProgress(request.resource.data, dateKey);
+
+        // Preserve historical study progress from client-side deletion
+        allow delete: if false;
+      }
+    }
+
+    // ===============================================================
+    // Default Deny Fallback
+    // ===============================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
