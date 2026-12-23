@@ -2,6 +2,7 @@ import { useState, useEffect, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useRoutine } from '../context/useRoutine';
 import { POLYTECHNIC_DEPARTMENTS, POLYTECHNIC_SEMESTERS, getDepartmentById } from '../data/departments';
+import { POLYTECHNIC_INSTITUTES } from '../data/institutes';
 import { Loader2, LogOut, ShieldCheck, X } from 'lucide-react';
 import { DUSK_EASE } from '../utils/motion';
 import type { CampusShift } from '../types/routine';
@@ -21,6 +22,9 @@ interface AuthModalProps {
   notice?: string;
   onClose: () => void;
 }
+
+const NAME_REGEX = /^[a-zA-Z\s.'-]{3,60}$/;
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 function GoogleMark() {
   return (
@@ -66,7 +70,7 @@ function AuthDialogBody({
   const [departmentId, setDepartmentId] = useState(initialDepartmentId);
   const [semester, setSemester] = useState<string>('4th Semester');
   const [shift, setShift] = useState<CampusShift>(initialShift);
-  const [polytechnic, setPolytechnic] = useState('Dhaka Polytechnic Institute');
+  const [polytechnic, setPolytechnic] = useState(POLYTECHNIC_INSTITUTES[0]);
 
   const selectedDept = getDepartmentById(departmentId);
 
@@ -87,12 +91,17 @@ function AuthDialogBody({
   const handleSignIn = async (e: FormEvent) => {
     e.preventDefault();
     setFormError('');
-    if (!loginEmail.trim() || !loginPassword) {
+    const trimmedEmail = loginEmail.trim();
+    if (!trimmedEmail || !loginPassword) {
       setFormError('Enter both your email address and password.');
       return;
     }
+    if (!EMAIL_REGEX.test(trimmedEmail)) {
+      setFormError('Enter a valid email address.');
+      return;
+    }
     setSubmitting('signin');
-    const result = await login(loginEmail, loginPassword);
+    const result = await login(trimmedEmail, loginPassword);
     setSubmitting(null);
     if (!result.ok) {
       setFormError(result.error || 'Email address or password is incorrect.');
@@ -106,8 +115,23 @@ function AuthDialogBody({
   const handleSignUp = async (e: FormEvent) => {
     e.preventDefault();
     setFormError('');
-    if (!name.trim() || !email.trim() || !password) {
+    const trimmedName = name.trim();
+    const trimmedEmail = email.trim();
+
+    if (!trimmedName || !trimmedEmail || !password) {
       setFormError('Enter your full name, email address, and password to continue.');
+      return;
+    }
+    if (!NAME_REGEX.test(trimmedName)) {
+      setFormError('Enter a valid full name (at least 3 letters, no numbers or random symbols).');
+      return;
+    }
+    if (!POLYTECHNIC_INSTITUTES.includes(polytechnic)) {
+      setFormError('Select a valid polytechnic institute from the list.');
+      return;
+    }
+    if (!EMAIL_REGEX.test(trimmedEmail)) {
+      setFormError('Enter a valid email address (e.g., name@example.com).');
       return;
     }
     if (password.length < 6) {
@@ -116,8 +140,8 @@ function AuthDialogBody({
     }
     setSubmitting('signup');
     const result = await signup({
-      name,
-      email,
+      name: trimmedName,
+      email: trimmedEmail,
       password,
       departmentId,
       semester,
@@ -135,8 +159,8 @@ function AuthDialogBody({
   const handleCompleteOnboarding = async (e: FormEvent) => {
     e.preventDefault();
     setFormError('');
-    if (!polytechnic.trim()) {
-      setFormError('Enter your polytechnic institute name.');
+    if (!POLYTECHNIC_INSTITUTES.includes(polytechnic)) {
+      setFormError('Select a valid polytechnic institute from the list.');
       return;
     }
     setSubmitting('onboarding');
@@ -306,15 +330,18 @@ function AuthDialogBody({
             <label htmlFor="onboard-inst" className="block text-xs text-ink-2">
               Polytechnic institute
             </label>
-            <input
+            <select
               id="onboard-inst"
-              type="text"
-              required
               value={polytechnic}
               onChange={(e) => setPolytechnic(e.target.value)}
-              placeholder="Dhaka Polytechnic Institute"
               className="dusk-input"
-            />
+            >
+              {POLYTECHNIC_INSTITUTES.map((inst) => (
+                <option key={inst} value={inst}>
+                  {inst}
+                </option>
+              ))}
+            </select>
           </div>
 
           <p className="min-h-[1lh] text-xs text-error" role="alert">
@@ -582,15 +609,19 @@ function AuthDialogBody({
                   <label htmlFor="auth-signup-institute" className="block text-xs text-ink-2">
                     Polytechnic institute
                   </label>
-                  <input
+                  <select
                     id="auth-signup-institute"
                     name="polytechnic"
-                    type="text"
-                    placeholder="Dhaka Polytechnic Institute"
                     value={polytechnic}
                     onChange={(e) => setPolytechnic(e.target.value)}
                     className="dusk-input"
-                  />
+                  >
+                    {POLYTECHNIC_INSTITUTES.map((inst) => (
+                      <option key={inst} value={inst}>
+                        {inst}
+                      </option>
+                    ))}
+                  </select>
                 </div>
 
                 <div className="space-y-1">
